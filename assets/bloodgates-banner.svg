@@ -1,35 +1,35 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="900" height="340" viewBox="0 0 900 340" fill="none" role="img" aria-label="BLOODGATES - Written in Blood">
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="300" viewBox="0 0 900 300" fill="none" role="img" aria-label="BLOODGATES - Written in Blood">
   <!-- Pure pitch-black editorial canvas matching Blood's brand -->
-  <rect width="900" height="340" rx="10" fill="#09090B"/>
+  <rect width="900" height="300" rx="10" fill="#09090B"/>
 
-  <!-- Iconic solid crimson teardrop (exact Blood silhouette vibe) -->
-  <path d="M88 54 C88 54 44 114 44 146 C44 171 63.7 190 88 190 C112.3 190 132 171 132 146 C132 114 88 54 88 54 Z" fill="#E5223B"/>
+  <!-- Iconic solid crimson teardrop -->
+  <path d="M88 46 C88 46 44 106 44 138 C44 163 63.7 182 88 182 C112.3 182 132 163 132 138 C132 106 88 46 88 46 Z" fill="#E5223B"/>
 
   <!-- Condensed ultra-bold BLOODGATES wordmark -->
-  <text x="158" y="176" font-family="'Impact', 'Arial Narrow', 'Helvetica Neue Condensed Bold', 'Helvetica Neue', sans-serif" font-size="112" font-weight="900" letter-spacing="3" fill="#E5223B">BLOODGATES</text>
+  <text x="158" y="168" font-family="'Impact', 'Arial Narrow', 'Helvetica Neue Condensed Bold', 'Helvetica Neue', sans-serif" font-size="112" font-weight="900" letter-spacing="3" fill="#E5223B">BLOODGATES</text>
 
-  <!-- Line 1: monospace editorial tagline with solid crimson highlight blocks -->
-  <g font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="19">
-    <text x="46" y="246" fill="#E4E4E7">a</text>
-    <rect x="68" y="224" width="206" height="30" rx="3" fill="#E5223B"/>
-    <text x="78" y="246" font-weight="700" fill="#09090B">WRITTEN IN BLOOD</text>
-    <text x="286" y="246" fill="#E4E4E7">craftsmanship gate for humans &amp; agents.</text>
+  <!-- Subtle, dialed-back monospace tagline -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="14">
+    <text x="48" y="226" fill="#A1A1AA">a</text>
+    <rect x="64" y="210" width="150" height="22" rx="2.5" fill="#B91C32"/>
+    <text x="72" y="226" font-weight="700" fill="#09090B">WRITTEN IN BLOOD</text>
+    <text x="223" y="226" fill="#A1A1AA">craftsmanship gate for humans &amp; agents.</text>
 
     <!-- Line 2 -->
-    <rect x="46" y="268" width="76" height="30" rx="3" fill="#E5223B"/>
-    <text x="56" y="290" font-weight="700" fill="#09090B">TESTS</text>
-    <text x="132" y="290" fill="#E4E4E7">,</text>
+    <rect x="48" y="242" width="56" height="22" rx="2.5" fill="#B91C32"/>
+    <text x="55" y="258" font-weight="700" fill="#09090B">TESTS</text>
+    <text x="111" y="258" fill="#71717A">,</text>
 
-    <rect x="152" y="268" width="66" height="30" rx="3" fill="#E5223B"/>
-    <text x="162" y="290" font-weight="700" fill="#09090B">CRAP</text>
-    <text x="228" y="290" fill="#E4E4E7">,</text>
+    <rect x="126" y="242" width="48" height="22" rx="2.5" fill="#B91C32"/>
+    <text x="133" y="258" font-weight="700" fill="#09090B">CRAP</text>
+    <text x="181" y="258" fill="#71717A">,</text>
 
-    <rect x="248" y="268" width="56" height="30" rx="3" fill="#E5223B"/>
-    <text x="258" y="290" font-weight="700" fill="#09090B">DRY</text>
-    <text x="316" y="290" fill="#E4E4E7">and</text>
+    <rect x="196" y="242" width="40" height="22" rx="2.5" fill="#B91C32"/>
+    <text x="203" y="258" font-weight="700" fill="#09090B">DRY</text>
+    <text x="245" y="258" fill="#A1A1AA">and</text>
 
-    <rect x="362" y="268" width="112" height="30" rx="3" fill="#E5223B"/>
-    <text x="372" y="290" font-weight="700" fill="#09090B">MUTATION</text>
-    <text x="486" y="290" fill="#E4E4E7">across 13 stacks.</text>
+    <rect x="279" y="242" width="82" height="22" rx="2.5" fill="#B91C32"/>
+    <text x="286" y="258" font-weight="700" fill="#09090B">MUTATION</text>
+    <text x="370" y="258" fill="#A1A1AA">across 13 stacks.</text>
   </g>
 </svg>
