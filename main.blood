@@ -34,12 +34,20 @@ fn run_step(name: str, program: str, move args: Vec<str>, cwd: str, quiet: bool)
         combined.push(res.stderr)
     }
     let first_err = "exit non-zero"
+    let last_non_empty = ""
     for line in combined.lines() {
         let t = line.trim()
-        if !t.is_empty() {
+        if t.is_empty() || t.starts_with("> ") {
+            continue
+        }
+        last_non_empty = t.clone()
+        if t.starts_with("FAIL") || t.starts_with("not ok") || t.contains("Error:") || t.contains("error:") || t.contains("AssertionError") || t.contains("failed") {
             first_err = t
             break
         }
+    }
+    if first_err == "exit non-zero" && !last_non_empty.is_empty() {
+        first_err = last_non_empty
     }
     CheckResult { name: name.clone(), ok: false, elapsed_ms: res.elapsed_ms, summary: first_err }
 }
