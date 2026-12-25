@@ -77,25 +77,20 @@ Everything is compiled directly into the single `bloodgates` binary — nothing 
 - **MUTATOR (`gates/mutator.blood`):** Flags tautological / data-copy assertions (`assert true`, `expect(true).toBe(true)`, etc.) and warns when production code changes without test files.
 - **Diff Hygiene & Scope (`gates/diff.blood`):** Audits staged, unstaged, and untracked changes for leftover debug statements (`console.log(`, `debugger`, `breakpoint()`, `binding.pry`, `import pdb`, `TODO: remove`) and oversized diffs (>10 files or >400 added lines).
 
-## Project Layout
+## Contributing
 
-```text
-bloodgates/
-├── main.blood             # Thin entry point
-├── cli/
-│   ├── args.blood         # CLI flag parsing & help
-│   └── render.blood       # ASCII banner, human & JSON reports, ACTION-LOG
-├── detect/
-│   └── project.blood      # 12-stack project & package-manager detection
-├── runner/
-│   ├── exec.blood         # Subprocess runner, CI=true guard, timeouts, failure extraction
-│   └── languages.blood    # Per-language check & test runners
-└── gates/
-    ├── diff.blood         # Git diff, hygiene, scope & test-coverage checks
-    ├── crap.blood         # Built-in CRAPPER complexity & length analyzer
-    ├── dry.blood          # Built-in DRYER duplicate block detector
-    └── mutator.blood      # Built-in MUTATOR / test-quality audit
-```
+Contributions are welcome — especially new language runners, sharper craftsmanship checks, and edge-case tests.
+
+1. Fork the repo and create a branch for your change.
+2. Write behavioral tests first for any new check or language detector.
+3. Dogfood `bloodgates` on itself before opening a PR:
+   ```bash
+   blood check
+   blood test
+   blood build
+   ./bloodgates
+   ```
+4. Keep commits small, focused, and easy to review.
 
 ## Build from Source
 
