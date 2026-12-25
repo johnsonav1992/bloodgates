@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="260" viewBox="0 0 900 260" fill="none" role="img" aria-label="BLOODGATES - Written in Blood">
+  <rect width="900" height="260" rx="10" fill="#09090B"/>
+
+  <!-- Iconic solid crimson teardrop -->
+  <path d="M88 44 C88 44 44 104 44 136 C44 161 63.7 180 88 180 C112.3 180 132 161 132 136 C132 104 88 44 88 44 Z" fill="#E5223B"/>
+
+  <!-- Condensed ultra-bold BLOODGATES wordmark -->
+  <text x="158" y="166" font-family="'Impact', 'Arial Narrow', 'Helvetica Neue Condensed Bold', 'Helvetica Neue', sans-serif" font-size="112" font-weight="900" letter-spacing="3" fill="#E5223B">BLOODGATES</text>
+
+  <!-- Quiet, single-line muted monospace subtitle -->
+  <text x="160" y="206" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" letter-spacing="1.2" fill="#71717A">written in blood  ·  tests · crap · dry · mutation  ·  13 stacks</text>
+</svg>
