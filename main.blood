@@ -4,14 +4,17 @@ fn help_text() -> str {
     "bloodgates — One-shot software craftsmanship gate for humans & coding agents\n\nUSAGE:\n  bloodgates [--dir PATH] [--json] [-h|--help]\n\nFLAGS:\n  --dir PATH   Run gate in a specific repository (default: current directory)\n  --json       Output machine-readable JSON (ideal for agents & CI)\n  -h, --help   Show this help message\n\nAUTO-DETECTED LANGUAGES:\n  Blood, Rust, Go, Node/JS/TS (bun/pnpm/yarn/npm), Python, Ruby,\n  Java/Kotlin (Maven/Gradle), Swift, Elixir, Zig, and Make.\n\nEXIT CODES:\n  0 = all checks passed   |   1 = one or more checks failed\n"
 }
 
-fn run_step(name: str, program: str, move args: Vec<str>, cwd: str) -> CheckResult needs { std.sys.Process } {
+fn run_step(name: str, program: str, move args: Vec<str>, cwd: str, quiet: bool) -> CheckResult needs { std.sys.Process, std.sys.Stdio } {
+    if !quiet {
+        std.sys.Stdio.eprintln("bloodgates: running $name...")
+    }
     let cmd = std.sys.Command {
         program: program.clone(),
         args,
         cwd: cwd.clone(),
         stdout: .Capture,
         stderr: .Capture,
-        timeout_ns: 0,
+        timeout_ns: 120000000000,
     }
     let res_opt: Option<std.sys.Output> = try {
         .Some(std.sys.Process.run_status(cmd)?)
@@ -119,28 +122,28 @@ pub fn main() -> u8 {
             .Blood => {
                 let a1 = Vec.new<str>()
                 a1.push("check")
-                checks.push(run_step("blood check", "blood", move a1, dir))
+                checks.push(run_step("blood check", "blood", move a1, dir, json_mode))
                 let a2 = Vec.new<str>()
                 a2.push("test")
-                checks.push(run_step("blood test", "blood", move a2, dir))
+                checks.push(run_step("blood test", "blood", move a2, dir, json_mode))
             },
             .Rust => {
                 let a1 = Vec.new<str>()
                 a1.push("check")
-                checks.push(run_step("cargo check", "cargo", move a1, dir))
+                checks.push(run_step("cargo check", "cargo", move a1, dir, json_mode))
                 let a2 = Vec.new<str>()
                 a2.push("test")
-                checks.push(run_step("cargo test", "cargo", move a2, dir))
+                checks.push(run_step("cargo test", "cargo", move a2, dir, json_mode))
             },
             .Go => {
                 let a1 = Vec.new<str>()
                 a1.push("vet")
                 a1.push("./...")
-                checks.push(run_step("go vet", "go", move a1, dir))
+                checks.push(run_step("go vet", "go", move a1, dir, json_mode))
                 let a2 = Vec.new<str>()
                 a2.push("test")
                 a2.push("./...")
-                checks.push(run_step("go test", "go", move a2, dir))
+                checks.push(run_step("go test", "go", move a2, dir, json_mode))
             },
             .Node => {
                 let pm = detect_node_pm(
@@ -156,48 +159,48 @@ pub fn main() -> u8 {
                 }
                 let a1 = Vec.new<str>()
                 a1.push("test")
-                checks.push(run_step("$bin test", bin, move a1, dir))
+                checks.push(run_step("$bin test", bin, move a1, dir, json_mode))
             },
             .Python => {
-                checks.push(run_step("pytest", "pytest", Vec.new<str>(), dir))
+                checks.push(run_step("pytest", "pytest", Vec.new<str>(), dir, json_mode))
             },
             .Ruby => {
                 let a1 = Vec.new<str>()
                 a1.push("exec")
                 a1.push("rspec")
-                checks.push(run_step("bundle exec rspec", "bundle", move a1, dir))
+                checks.push(run_step("bundle exec rspec", "bundle", move a1, dir, json_mode))
             },
             .JavaMaven => {
                 let a1 = Vec.new<str>()
                 a1.push("test")
-                checks.push(run_step("mvn test", "mvn", move a1, dir))
+                checks.push(run_step("mvn test", "mvn", move a1, dir, json_mode))
             },
             .JavaGradle => {
                 let bin = if file_exists(dir, "gradlew") { "./gradlew" } else { "gradle" }
                 let a1 = Vec.new<str>()
                 a1.push("test")
-                checks.push(run_step("$bin test", bin, move a1, dir))
+                checks.push(run_step("$bin test", bin, move a1, dir, json_mode))
             },
             .Swift => {
                 let a1 = Vec.new<str>()
                 a1.push("test")
-                checks.push(run_step("swift test", "swift", move a1, dir))
+                checks.push(run_step("swift test", "swift", move a1, dir, json_mode))
             },
             .Elixir => {
                 let a1 = Vec.new<str>()
                 a1.push("test")
-                checks.push(run_step("mix test", "mix", move a1, dir))
+                checks.push(run_step("mix test", "mix", move a1, dir, json_mode))
             },
             .Zig => {
                 let a1 = Vec.new<str>()
                 a1.push("build")
                 a1.push("test")
-                checks.push(run_step("zig build test", "zig", move a1, dir))
+                checks.push(run_step("zig build test", "zig", move a1, dir, json_mode))
             },
             .Make => {
                 let a1 = Vec.new<str>()
                 a1.push("test")
-                checks.push(run_step("make test", "make", move a1, dir))
+                checks.push(run_step("make test", "make", move a1, dir, json_mode))
             },
             .Unknown => {},
         }
