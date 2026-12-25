@@ -32,6 +32,9 @@ fn extract_fn_name(trimmed: str) -> str {
 }
 
 fn branch_weight(trimmed: str) -> u64 {
+    if trimmed.starts_with("//") || trimmed.starts_with("#") || trimmed.starts_with("/*") || trimmed.starts_with("*") {
+        return 0
+    }
     let score: u64 = 0
     if trimmed.starts_with("if ") || trimmed.contains(" if ") || trimmed.starts_with("elif ") { score = score + 1 }
     if trimmed.starts_with("for ") || trimmed.starts_with("while ") || trimmed.starts_with("loop ") { score = score + 1 }

@@ -107,18 +107,73 @@ pub fn check_commit_scope_warning(stats: DiffStats) -> Option<str> {
     .None
 }
 
+pub fn collect_git_diff(dir: str) -> str needs { std.sys.Process } {
+    let check_repo = Vec.new<str>()
+    check_repo.push("rev-parse")
+    check_repo.push("--is-inside-work-tree")
+    if !git_ok(move check_repo, dir) {
+        return ""
+    }
+    let check_head = Vec.new<str>()
+    check_head.push("rev-parse")
+    check_head.push("--verify")
+    check_head.push("HEAD")
+    if git_ok(move check_head, dir) {
+        let a = Vec.new<str>()
+        a.push("diff")
+        a.push("HEAD")
+        return git_output(move a, dir)
+    }
+    let staged = Vec.new<str>()
+    staged.push("diff")
+    staged.push("--cached")
+    let out = git_output(move staged, dir)
+    let unstaged = Vec.new<str>()
+    unstaged.push("diff")
+    let u = git_output(move unstaged, dir)
+    if !u.is_empty() {
+        out.push("\n")
+        out.push(u)
+    }
+    out
+}
+
 pub fn collect_changed_files(dir: str) -> Vec<str> needs { std.sys.Process } {
     let seen = Set.new<str>()
     let out = Vec.new<str>()
-    let a1 = Vec.new<str>()
-    a1.push("diff")
-    a1.push("HEAD")
-    a1.push("--name-only")
-    for line in git_output(move a1, dir).lines() {
-        let t = line.trim()
-        if !t.is_empty() && !seen.contains(t) {
-            seen.insert(t.clone())
-            out.push(t)
+    let check_repo = Vec.new<str>()
+    check_repo.push("rev-parse")
+    check_repo.push("--is-inside-work-tree")
+    if !git_ok(move check_repo, dir) {
+        return out
+    }
+    let check_head = Vec.new<str>()
+    check_head.push("rev-parse")
+    check_head.push("--verify")
+    check_head.push("HEAD")
+    if git_ok(move check_head, dir) {
+        let a1 = Vec.new<str>()
+        a1.push("diff")
+        a1.push("HEAD")
+        a1.push("--name-only")
+        for line in git_output(move a1, dir).lines() {
+            let t = line.trim()
+            if !t.is_empty() && !seen.contains(t) {
+                seen.insert(t.clone())
+                out.push(t)
+            }
+        }
+    } else {
+        let a1 = Vec.new<str>()
+        a1.push("diff")
+        a1.push("--cached")
+        a1.push("--name-only")
+        for line in git_output(move a1, dir).lines() {
+            let t = line.trim()
+            if !t.is_empty() && !seen.contains(t) {
+                seen.insert(t.clone())
+                out.push(t)
+            }
         }
     }
     let a2 = Vec.new<str>()

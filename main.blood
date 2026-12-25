@@ -15,7 +15,7 @@ pub fn main() -> u8 {
             print_ascii_banner(project_label(kind), use_color)
         }
 
-        let checks = run_language_checks(kind, opts.dir, opts.json_mode, use_color)
+        let checks = run_language_checks(kind, opts.dir, opts.json_mode, use_color, opts.timeout_secs)
 
         if !opts.json_mode {
             let cyan = if use_color { "\u{1b}[1;36m" } else { "" }
@@ -23,10 +23,7 @@ pub fn main() -> u8 {
             std.sys.Stdio.eprintln("${cyan}[AUDIT]${reset} git diff, CRAP complexity, DRY blocks, test quality")
         }
 
-        let d_args = Vec.new<str>()
-        d_args.push("diff")
-        d_args.push("HEAD")
-        let diff_text = git_output(move d_args, opts.dir)
+        let diff_text = collect_git_diff(opts.dir)
         let changed_files = collect_changed_files(opts.dir)
         let stats = compute_diff_stats(diff_text, changed_files.len())
         let warnings = run_craft_audit(opts.dir, changed_files, diff_text, stats)

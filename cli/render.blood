@@ -5,11 +5,11 @@ pub fn print_ascii_banner(proj: str, use_color: bool) needs { std.sys.Stdio } {
     let dim = if use_color { "\u{1b}[2m" } else { "" }
     let reset = if use_color { "\u{1b}[0m" } else { "" }
     std.sys.Stdio.eprintln("")
-    std.sys.Stdio.eprintln("      ${red}.${reset}")
-    std.sys.Stdio.eprintln("     ${red}/ \\${reset}")
-    std.sys.Stdio.eprintln("    ${red}/ ' \\${reset}     ${red}BLOODGATES${reset}  ${dim}[$proj]${reset}")
-    std.sys.Stdio.eprintln("   ${red}|     |${reset}    ${red}========================================${reset}")
-    std.sys.Stdio.eprintln("    ${red}\\___/${reset}     ${dim}craftsmanship gate: tests | crap | dry | diff${reset}")
+    std.sys.Stdio.eprintln("     ${red}.      ___  _    ___   ___  ___   ___   _ _____ ___ ___${reset}")
+    std.sys.Stdio.eprintln("    ${red}/ \\    | _ )| |  / _ \\ / _ \\|   \\ / __| /_\\_   _| __/ __|${reset}")
+    std.sys.Stdio.eprintln("   ${red}/ ' \\   | _ \\| |_| (_) | (_) | |) | (_ |/ _ \\| | | _|\\__ \\${reset}")
+    std.sys.Stdio.eprintln("  ${red}|     |  |___/|____\\___/ \\___/|___/ \\___/_/ \\_\\_| |___|___/${reset}")
+    std.sys.Stdio.eprintln("   ${red}\\___/${reset}   ${dim}[$proj]  craftsmanship gate: tests | crap | dry | diff${reset}")
     std.sys.Stdio.eprintln("")
 }
 

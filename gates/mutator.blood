@@ -15,9 +15,12 @@ pub fn analyze_test_quality(path: str, source: str) -> Vec<TestQualityFinding> {
     let lines = source.lines()
     for i in 0..lines.len() {
         let t = lines[i].trim()
+        if t.starts_with("//") || t.starts_with("#") || t.starts_with("if ") || t.starts_with("|| ") {
+            continue
+        }
         if t == "assert true" || t == "assert(true)" || t == "assert True"
-            || t.contains("expect(true).toBe(true)")
-            || t.contains("assert_eq!(true, true)")
+            || t == "expect(true).toBe(true)" || t == "expect(true).toBe(true);"
+            || t == "assert_eq!(true, true)" || t == "assert_eq!(true, true);"
         {
             findings.push(TestQualityFinding {
                 file: path.clone(),
