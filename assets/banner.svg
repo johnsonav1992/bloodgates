@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="170" viewBox="0 0 760 170" role="img" aria-label="BLOODGATES - Written in Blood">
+  <rect width="760" height="170" rx="12" fill="#0d1117" stroke="#30363d" stroke-width="1.5"/>
+  <circle cx="24" cy="20" r="5" fill="#ff5f56"/>
+  <circle cx="42" cy="20" r="5" fill="#ffbd2e"/>
+  <circle cx="60" cy="20" r="5" fill="#27c93f"/>
+  <text x="28" y="64" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="16" font-weight="700" fill="#ff3b4e" xml:space="preserve">     .      ___  _    ___   ___  ___   ___   _ _____ ___ ___</text>
+  <text x="28" y="84" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="16" font-weight="700" fill="#ff3b4e" xml:space="preserve">    / \    | _ )| |  / _ \ / _ \|   \ / __| /_\_   _| __/ __|</text>
+  <text x="28" y="104" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="16" font-weight="700" fill="#ff3b4e" xml:space="preserve">   / ' \   | _ \| |_| (_) | (_) | |) | (_ |/ _ \| | | _|\__ \</text>
+  <text x="28" y="124" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="16" font-weight="700" fill="#ff3b4e" xml:space="preserve">  |     |  |___/|____\___/ \___/|___/ \___/_/ \_\_| |___|___/</text>
+  <text x="28" y="144" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="16" xml:space="preserve"><tspan font-weight="700" fill="#ff3b4e">   \___/   Written in Blood</tspan><tspan fill="#8b949e">  |  tests | crap | dry | diff</tspan></text>
+</svg>

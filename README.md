@@ -1,12 +1,6 @@
 # bloodgates
 
-```text
-     .      ___  _    ___   ___  ___   ___   _ _____ ___ ___
-    / \    | _ )| |  / _ \ / _ \|   \ / __| /_\_   _| __/ __|
-   / ' \   | _ \| |_| (_) | (_) | |) | (_ |/ _ \| | | _|\__ \
-  |     |  |___/|____\___/ \___/|___/ \___/_/ \_\_| |___|___/
-   \___/   Written in Blood  |  tests | crap | dry | diff
-```
+![BLOODGATES — Written in Blood](assets/banner.svg)
 
 A fast, zero-config software craftsmanship gate **written in [Blood](https://github.com/anomalyco/blood)** — inspired by Uncle Bob's Clean Code principles and [`unclebob/ub-mode`](https://github.com/unclebob/ub-mode), designed to be effortless for **both humans and coding agents**.
 
