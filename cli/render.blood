@@ -106,12 +106,21 @@ pub fn render_human_report(
     report
 }
 
-test "format_json_report emits valid structured JSON" {
+test "format_json_report emits valid structured JSON and escapes special chars" {
     let checks = Vec.new<CheckResult>()
-    checks.push(CheckResult { name: "go test", ok: true, elapsed_ms: 120, summary: "ok" })
+    checks.push(CheckResult { name: "go test", ok: false, elapsed_ms: 120, summary: "err \"quoted\"\nline2" })
     let warnings = Vec.new<str>()
-    let js = format_json_report(.Go, true, checks, DiffStats { files: 1, added: 10, removed: 2 }, warnings, "ACTION-LOG: ok")
-    assert js.contains("\"ok\":true")
+    warnings.push("warn \"x\"")
+    let js = format_json_report(.Go, false, checks, DiffStats { files: 1, added: 10, removed: 2 }, warnings, "ACTION-LOG: fail")
+    assert js.contains("\"ok\":false")
     assert js.contains("\"project\":\"Go\"")
-    assert js.contains("\"name\":\"go test\"")
+    assert js.contains("err \\\"quoted\\\"\\nline2")
+    assert js.contains("warn \\\"x\\\"")
+}
+
+test "format_action_log formats compact single-line summary" {
+    let checks = Vec.new<CheckResult>()
+    checks.push(CheckResult { name: "blood check", ok: true, elapsed_ms: 12, summary: "ok" })
+    let log = format_action_log(true, checks, DiffStats { files: 2, added: 15, removed: 3 }, 0)
+    assert log == "ACTION-LOG: bloodgates PASS | blood check (ok, 12ms) | 2 file(s) +15/-3 | 0 warning(s)"
 }

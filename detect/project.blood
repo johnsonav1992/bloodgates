@@ -136,3 +136,10 @@ test "package_json_has_script detects real scripts and ignores npm placeholder" 
     let placeholder = "{\"scripts\":{\"test\":\"echo \\\"Error: no test specified\\\" && exit 1\"}}"
     assert !package_json_has_script(placeholder, "test")
 }
+
+test "detect_node_pm picks bun, pnpm, yarn, or npm by priority" {
+    assert detect_node_pm(true, true, true) == .Bun
+    assert detect_node_pm(false, true, true) == .Pnpm
+    assert detect_node_pm(false, false, true) == .Yarn
+    assert detect_node_pm(false, false, false) == .Npm
+}

@@ -91,3 +91,8 @@ test "analyze_crap flags overly complex functions and passes simple ones" {
     assert res.len() == 1
     assert res[0].fn_name == "messy"
 }
+
+test "analyze_crap stops counting function body at test blocks" {
+    let src = "fn tiny() -> u64 {\n  42\n}\ntest \"lots of branches in test\" {\n  if true && true { assert 1 == 1 }\n  if true || false { assert 2 == 2 }\n  if true && true { assert 3 == 3 }\n  if true || false { assert 4 == 4 }\n  if true && true { assert 5 == 5 }\n  if true || false { assert 6 == 6 }\n}\n"
+    assert analyze_crap("src/tiny.blood", src).is_empty()
+}

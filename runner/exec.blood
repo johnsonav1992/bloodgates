@@ -108,3 +108,16 @@ pub fn tool_available(tool: str) -> bool needs { std.sys.Process } {
         std.sys.IoError { .. } => false
     }
 }
+
+test "extract_failure_line skips npm/pnpm banners and finds real errors" {
+    let npm_out = "> app@1.0.0 test /repo\n> vitest run\nFAIL src/login.test.ts\nAssertionError: 401 != 200\n"
+    assert extract_failure_line(npm_out) == "FAIL src/login.test.ts"
+
+    let tap_out = "TAP version 13\nnot ok 2 - rejects expired token\n"
+    assert extract_failure_line(tap_out) == "not ok 2 - rejects expired token"
+
+    let generic = "compiling...\nlinker exited with status 1\n"
+    assert extract_failure_line(generic) == "linker exited with status 1"
+
+    assert extract_failure_line("   \n\n") == "exit non-zero"
+}

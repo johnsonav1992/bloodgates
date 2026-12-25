@@ -168,3 +168,32 @@ test "scan_diff_hygiene ignores docs and test files" {
     assert findings.len() == 1
     assert findings[0].file == "src/app.py"
 }
+
+test "compute_diff_stats counts added and removed lines without headers" {
+    let diff = "--- a/src/a.ts\n+++ b/src/a.ts\n+const x = 1\n+const y = 2\n-const z = 0\n"
+    let stats = compute_diff_stats(diff, 1)
+    assert stats.files == 1
+    assert stats.added == 2
+    assert stats.removed == 1
+}
+
+test "check_test_coverage_warning warns on prod-only changes and allows docs or tests" {
+    let prod_only = Vec.new<str>()
+    prod_only.push("src/auth.ts")
+    assert check_test_coverage_warning(prod_only).is_some()
+
+    let with_test = Vec.new<str>()
+    with_test.push("src/auth.ts")
+    with_test.push("src/auth.test.ts")
+    assert check_test_coverage_warning(with_test).is_none()
+
+    let docs_only = Vec.new<str>()
+    docs_only.push("README.md")
+    assert check_test_coverage_warning(docs_only).is_none()
+}
+
+test "check_commit_scope_warning flags oversized file count or added lines" {
+    assert check_commit_scope_warning(DiffStats { files: 3, added: 80, removed: 10 }).is_none()
+    assert check_commit_scope_warning(DiffStats { files: 11, added: 20, removed: 5 }).is_some()
+    assert check_commit_scope_warning(DiffStats { files: 2, added: 401, removed: 0 }).is_some()
+}

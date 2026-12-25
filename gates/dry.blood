@@ -80,3 +80,12 @@ test "analyze_dry detects duplicated 5-line code blocks across files" {
     assert findings[0].file_a == "src/auth.ts"
     assert findings[0].file_b == "src/admin.ts"
 }
+
+test "analyze_dry does not emit overlapping findings for a 7-line duplicate" {
+    let files = Vec.new<SourceFile>()
+    let dup7 = "step1()\nstep2()\nstep3()\nstep4()\nstep5()\nstep6()\nstep7()\n"
+    files.push(SourceFile { path: "src/a.ts", content: dup7.clone() })
+    files.push(SourceFile { path: "src/b.ts", content: dup7.clone() })
+    let findings = analyze_dry(files)
+    assert findings.len() == 1
+}
