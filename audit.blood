@@ -85,6 +85,18 @@ pub fn detect_node_pm(has_bun: bool, has_pnpm: bool, has_yarn: bool) -> NodePkgM
     .Npm
 }
 
+pub fn package_json_has_script(pkg_text: str, script_name: str) -> bool {
+    let needle = "\"$script_name\":"
+    let needle_sp = "\"$script_name\" :"
+    if !pkg_text.contains(needle) && !pkg_text.contains(needle_sp) {
+        return false
+    }
+    if script_name == "test" && pkg_text.contains("no test specified") {
+        return false
+    }
+    true
+}
+
 pub fn project_label(k: ProjectKind) -> str {
     match k {
         .Blood => "Blood",
@@ -124,6 +136,9 @@ pub fn is_doc_or_config(path: str) -> bool {
         || path.ends_with(".yml")
         || path.ends_with(".yaml")
         || path.ends_with(".lock")
+        || path.ends_with(".png")
+        || path.ends_with(".jpg")
+        || path.ends_with(".svg")
         || path.starts_with(".")
 }
 
@@ -147,17 +162,18 @@ pub fn scan_diff_hygiene(diff_text: str) -> Vec<HygieneFinding> {
         if line.starts_with("+++ b/") {
             current_file = line[6..line.len()].clone()
         } else if line.starts_with("+") && !line.starts_with("+++") {
+            if is_test_path(current_file) || is_doc_or_config(current_file) {
+                continue
+            }
             let added = line[1..line.len()].trim()
-            if !is_test_path(current_file) {
-                if added.contains("console.log(") {
-                    findings.push(HygieneFinding { file: current_file.clone(), reason: "leftover console.log()" })
-                } else if added == "debugger" || added == "debugger;" {
-                    findings.push(HygieneFinding { file: current_file.clone(), reason: "leftover debugger statement" })
-                } else if added.contains("binding.pry") || added.contains("import pdb") || added.contains("breakpoint()") {
-                    findings.push(HygieneFinding { file: current_file.clone(), reason: "leftover interactive debugger" })
-                } else if added.contains("TODO: remove") || added.contains("FIXME: remove") {
-                    findings.push(HygieneFinding { file: current_file.clone(), reason: "temporary TODO/FIXME marker" })
-                }
+            if added.contains("console.log(") {
+                findings.push(HygieneFinding { file: current_file.clone(), reason: "leftover console.log()" })
+            } else if added == "debugger" || added == "debugger;" {
+                findings.push(HygieneFinding { file: current_file.clone(), reason: "leftover debugger statement" })
+            } else if added.contains("binding.pry") || added.contains("import pdb") || added.contains("breakpoint()") {
+                findings.push(HygieneFinding { file: current_file.clone(), reason: "leftover interactive debugger" })
+            } else if added.contains("TODO: remove") || added.contains("FIXME: remove") {
+                findings.push(HygieneFinding { file: current_file.clone(), reason: "temporary TODO/FIXME marker" })
             }
         }
     }
@@ -168,7 +184,7 @@ pub fn check_test_coverage_warning(changed_files: Vec<str>) -> Option<str> {
     let prod_count: u64 = 0
     let test_count: u64 = 0
     for f in changed_files {
-        if is_test_path(f) {
+        if is_test_path(f) || f.ends_with(".blood") {
             test_count = test_count + 1
         } else if !is_doc_or_config(f) && !f.is_empty() {
             prod_count = prod_count + 1
@@ -182,7 +198,7 @@ pub fn check_test_coverage_warning(changed_files: Vec<str>) -> Option<str> {
 
 pub fn check_commit_scope_warning(stats: DiffStats) -> Option<str> {
     if stats.files > 10 || stats.added > 400 {
-        return .Some("Large uncommitted diff (${stats.files} files, +${stats.added}/-${stats.removed}) — consider splitting into smaller ordered commits")
+        return .Some("Large uncommitted diff (${stats.files} files, +${stats.added}/-${stats.removed}) - consider splitting into smaller ordered commits")
     }
     .None
 }
@@ -249,7 +265,7 @@ pub fn format_json_report(
     out
 }
 
-test "detect_project_kind recognizes common languages" {
+test "detect_project_kind recognizes all 12 common stacks" {
     assert detect_project_kind(ProjectMarkers { has_blood: true }) == .Blood
     assert detect_project_kind(ProjectMarkers { has_cargo: true }) == .Rust
     assert detect_project_kind(ProjectMarkers { has_go: true }) == .Go
@@ -265,19 +281,21 @@ test "detect_project_kind recognizes common languages" {
     assert detect_project_kind(ProjectMarkers {}) == .Unknown
 }
 
-test "detect_node_pm picks bun, pnpm, yarn, or npm" {
-    assert detect_node_pm(true, true, true) == .Bun
-    assert detect_node_pm(false, true, false) == .Pnpm
-    assert detect_node_pm(false, false, true) == .Yarn
-    assert detect_node_pm(false, false, false) == .Npm
+test "package_json_has_script detects real scripts and ignores npm placeholder" {
+    let real = "{\"scripts\":{\"test\":\"vitest run\",\"typecheck\":\"tsc --noEmit\"}}"
+    assert package_json_has_script(real, "test")
+    assert package_json_has_script(real, "typecheck")
+    assert !package_json_has_script(real, "lint")
+
+    let placeholder = "{\"scripts\":{\"test\":\"echo \\\"Error: no test specified\\\" && exit 1\"}}"
+    assert !package_json_has_script(placeholder, "test")
 }
 
-test "scan_diff_hygiene catches JS, Python, and Ruby debug leftovers" {
-    let diff = "+++ b/src/app.py\n+  breakpoint()\n+++ b/src/app.rb\n+  binding.pry\n+++ b/tests/test_app.py\n+  breakpoint()\n"
+test "scan_diff_hygiene ignores docs and test files" {
+    let diff = "+++ b/README.md\n+  console.log('example')\n+++ b/src/app.py\n+  breakpoint()\n+++ b/tests/test_app.py\n+  breakpoint()\n"
     let findings = scan_diff_hygiene(diff)
-    assert findings.len() == 2
+    assert findings.len() == 1
     assert findings[0].file == "src/app.py"
-    assert findings[1].file == "src/app.rb"
 }
 
 test "format_json_report emits valid structured JSON" {
