@@ -9,30 +9,37 @@ pub struct CrapFinding {
     complexity: u64,
 }
 
-fn is_fn_header(trimmed: str) -> bool {
-    if trimmed.starts_with("fn ")
-        || trimmed.starts_with("pub fn ")
-        || trimmed.starts_with("priv fn ")
-        || trimmed.starts_with("def ")
-        || trimmed.starts_with("defp ")
-        || trimmed.starts_with("async def ")
-        || trimmed.starts_with("func ")
-        || trimmed.starts_with("fun ")
-        || trimmed.starts_with("suspend fun ")
-        || trimmed.starts_with("function ")
-        || trimmed.starts_with("export function ")
-        || trimmed.starts_with("async function ")
-        || trimmed.starts_with("export async function ")
-    {
-        return true
-    }
-    if (trimmed.starts_with("public ") || trimmed.starts_with("private ") || trimmed.starts_with("protected ") || trimmed.starts_with("internal "))
-        && trimmed.contains("(")
-        && !trimmed.ends_with(";")
-    {
-        return true
+fn starts_with_any(s: str, prefixes: Vec<str>) -> bool {
+    for p in prefixes {
+        if s.starts_with(p) { return true }
     }
     false
+}
+
+fn is_fn_header(trimmed: str) -> bool {
+    let kw = Vec.new<str>()
+    kw.push("fn ")
+    kw.push("pub fn ")
+    kw.push("priv fn ")
+    kw.push("def ")
+    kw.push("defp ")
+    kw.push("async def ")
+    kw.push("func ")
+    kw.push("fun ")
+    kw.push("suspend fun ")
+    kw.push("function ")
+    kw.push("export function ")
+    kw.push("export default function ")
+    kw.push("async function ")
+    kw.push("export async function ")
+    if starts_with_any(trimmed, kw) { return true }
+
+    let vis = Vec.new<str>()
+    vis.push("public ")
+    vis.push("private ")
+    vis.push("protected ")
+    vis.push("internal ")
+    starts_with_any(trimmed, vis) && trimmed.contains("(") && !trimmed.ends_with(";")
 }
 
 fn extract_fn_name(trimmed: str) -> str {
@@ -43,26 +50,53 @@ fn extract_fn_name(trimmed: str) -> str {
     words[words.len() - 1].trim()
 }
 
+fn is_comment_line(trimmed: str) -> bool {
+    let c = Vec.new<str>()
+    c.push("//")
+    c.push("#")
+    c.push("/*")
+    c.push("*")
+    starts_with_any(trimmed, c)
+}
+
 fn branch_weight(trimmed: str) -> u64 {
-    if trimmed.starts_with("//") || trimmed.starts_with("#") || trimmed.starts_with("/*") || trimmed.starts_with("*") {
-        return 0
-    }
+    if is_comment_line(trimmed) { return 0 }
     let score: u64 = 0
-    if trimmed.starts_with("if ") || trimmed.contains(" if ") || trimmed.starts_with("elif ") { score = score + 1 }
-    if trimmed.starts_with("for ") || trimmed.starts_with("while ") || trimmed.starts_with("loop ") { score = score + 1 }
-    if trimmed.starts_with("match ") || trimmed.starts_with("switch ") || trimmed.starts_with("case ") { score = score + 1 }
+    let st = Vec.new<str>()
+    st.push("if ")
+    st.push("elif ")
+    st.push("for ")
+    st.push("while ")
+    st.push("loop ")
+    st.push("match ")
+    st.push("switch ")
+    st.push("case ")
+    st.push("catch")
+    st.push("except")
+    st.push("rescue")
+    if starts_with_any(trimmed, st) { score = score + 1 }
+    if trimmed.contains(" if ") { score = score + 1 }
     if trimmed.contains("&&") { score = score + 1 }
     if trimmed.contains("||") { score = score + 1 }
-    if trimmed.starts_with("catch") || trimmed.starts_with("except") || trimmed.starts_with("rescue") { score = score + 1 }
     score
+}
+
+fn maybe_record_crap(mut findings: Vec<CrapFinding>, path: str, name: str, start: u64, length: u64, complexity: u64) {
+    if length > 50 || complexity > 10 {
+        findings.push(CrapFinding {
+            file: path.clone(),
+            line: start,
+            fn_name: name.clone(),
+            length,
+            complexity,
+        })
+    }
 }
 
 /// Built-in CRAPPER: flags functions exceeding 50 lines or cyclomatic complexity > 10.
 pub fn analyze_crap(path: str, source: str) -> Vec<CrapFinding> {
     let findings = Vec.new<CrapFinding>()
-    if is_test_path(path) || is_doc_or_config(path) {
-        return findings
-    }
+    if is_test_path(path) || is_doc_or_config(path) { return findings }
     let lines = source.lines()
     let in_fn = false
     let fn_name = ""
@@ -73,14 +107,10 @@ pub fn analyze_crap(path: str, source: str) -> Vec<CrapFinding> {
     for i in 0..lines.len() {
         let trimmed = lines[i].trim()
         if trimmed.starts_with("test \"") {
-            if in_fn && (fn_len > 50 || complexity > 10) {
-                findings.push(CrapFinding { file: path.clone(), line: fn_start, fn_name: fn_name.clone(), length: fn_len, complexity })
-            }
+            if in_fn { maybe_record_crap(mut findings, path, fn_name, fn_start, fn_len, complexity) }
             in_fn = false
         } else if is_fn_header(trimmed) {
-            if in_fn && (fn_len > 50 || complexity > 10) {
-                findings.push(CrapFinding { file: path.clone(), line: fn_start, fn_name: fn_name.clone(), length: fn_len, complexity })
-            }
+            if in_fn { maybe_record_crap(mut findings, path, fn_name, fn_start, fn_len, complexity) }
             in_fn = true
             fn_name = extract_fn_name(trimmed)
             fn_start = i + 1
@@ -91,9 +121,7 @@ pub fn analyze_crap(path: str, source: str) -> Vec<CrapFinding> {
             complexity = complexity + branch_weight(trimmed)
         }
     }
-    if in_fn && (fn_len > 50 || complexity > 10) {
-        findings.push(CrapFinding { file: path.clone(), line: fn_start, fn_name: fn_name.clone(), length: fn_len, complexity })
-    }
+    if in_fn { maybe_record_crap(mut findings, path, fn_name, fn_start, fn_len, complexity) }
     findings
 }
 

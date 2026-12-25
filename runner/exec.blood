@@ -8,17 +8,22 @@ pub struct CheckResult {
     summary: str,
 }
 
+fn is_error_signal(t: str) -> bool {
+    t.starts_with("FAIL")
+        || t.starts_with("not ok")
+        || t.contains("Error:")
+        || t.contains("error:")
+        || t.contains("AssertionError")
+        || t.contains("failed")
+}
+
 pub fn extract_failure_line(combined: str) -> str {
     let last_non_empty = ""
     for line in combined.lines() {
         let t = line.trim()
-        if t.is_empty() || t.starts_with("> ") {
-            continue
-        }
+        if t.is_empty() || t.starts_with("> ") { continue }
         last_non_empty = t.clone()
-        if t.starts_with("FAIL") || t.starts_with("not ok") || t.contains("Error:") || t.contains("error:") || t.contains("AssertionError") || t.contains("failed") {
-            return t
-        }
+        if is_error_signal(t) { return t }
     }
     if !last_non_empty.is_empty() { last_non_empty } else { "exit non-zero".clone() }
 }
@@ -54,9 +59,6 @@ pub fn run_step(name: str, program: str, move args: Vec<str>, cwd: str, quiet: b
     let .Some(res) = res_opt else {
         return CheckResult { name: name.clone(), ok: false, elapsed_ms: 0, summary: "tool '$program' not found on PATH" }
     }
-    if res.timed_out {
-        return CheckResult { name: name.clone(), ok: false, elapsed_ms: res.elapsed_ms, summary: "timed out after ${timeout_secs}s" }
-    }
     if res.status == std.sys.Exit.Code(0) {
         return CheckResult { name: name.clone(), ok: true, elapsed_ms: res.elapsed_ms, summary: "ok" }
     }
@@ -68,49 +70,48 @@ pub fn run_step(name: str, program: str, move args: Vec<str>, cwd: str, quiet: b
     CheckResult { name: name.clone(), ok: false, elapsed_ms: res.elapsed_ms, summary: extract_failure_line(combined) }
 }
 
-/// Runs a command with CI=true so interactive/watch-mode test runners exit cleanly.
 pub fn run_step_ci(name: str, program: str, move args: Vec<str>, cwd: str, quiet: bool, use_color: bool, timeout_secs: u64) -> CheckResult needs { std.sys.Process, std.sys.Stdio } {
     let env_args = Vec.new<str>()
     env_args.push("CI=true")
     env_args.push(program.clone())
-    for a in args {
-        env_args.push(a.clone())
-    }
+    for a in args { env_args.push(a.clone()) }
     run_step(name, "/usr/bin/env", move env_args, cwd, quiet, use_color, timeout_secs)
 }
 
-pub fn git_ok(move args: Vec<str>, cwd: str) -> bool needs { std.sys.Process } {
+fn run_captured(program: str, move args: Vec<str>, cwd: str, timeout_ns: u64) -> Option<std.sys.Output> needs { std.sys.Process } {
     let cmd = std.sys.Command {
-        program: "git",
-        args,
-        cwd: cwd.clone(),
-        stdout: .Null,
-        stderr: .Null,
-        timeout_ns: 3000000000,
-    }
-    try {
-        let res = std.sys.Process.run_status(cmd)?
-        res.status == std.sys.Exit.Code(0)
-    } catch {
-        std.sys.IoError { .. } => false
-    }
-}
-
-pub fn git_output(move args: Vec<str>, cwd: str) -> str needs { std.sys.Process } {
-    let cmd = std.sys.Command {
-        program: "git",
+        program: program.clone(),
         args,
         cwd: cwd.clone(),
         stdout: .Capture,
         stderr: .Capture,
-        timeout_ns: 5000000000,
+        timeout_ns,
     }
-    try {
-        let res = std.sys.Process.run_status(cmd)?
-        res.stdout
-    } catch {
-        std.sys.IoError { .. } => ""
+    try { .Some(std.sys.Process.run_status(cmd)?) } catch { std.sys.IoError { .. } => .None }
+}
+
+pub fn git_ok(move args: Vec<str>, cwd: str) -> bool needs { std.sys.Process } {
+    if run_captured("git", move args, cwd, 3000000000) is .Some(res) {
+        return res.status == std.sys.Exit.Code(0)
     }
+    false
+}
+
+pub fn git_output(move args: Vec<str>, cwd: str) -> str needs { std.sys.Process } {
+    if run_captured("git", move args, cwd, 5000000000) is .Some(res) {
+        return res.stdout
+    }
+    ""
+}
+
+pub fn tool_available(tool: str) -> bool needs { std.sys.Process } {
+    let args = Vec.new<str>()
+    args.push("-c")
+    args.push("command -v $tool >/dev/null 2>&1")
+    if run_captured("/bin/sh", move args, "", 2000000000) is .Some(res) {
+        return res.status == std.sys.Exit.Code(0)
+    }
+    false
 }
 
 pub fn file_exists(dir: str, rel: str) -> bool needs { std.sys.Fs } {
@@ -120,15 +121,9 @@ pub fn file_exists(dir: str, rel: str) -> bool needs { std.sys.Fs } {
 
 pub fn has_file_with_ext(dir: str, ext: str) -> bool needs { std.sys.Fs } {
     let target = if dir.is_empty() { ".".clone() } else { dir.clone() }
-    let entries = try {
-        std.sys.Fs.list(target)?
-    } catch {
-        std.sys.IoError { .. } => Vec.new<std.sys.DirEntry>(),
-    }
+    let entries = try { std.sys.Fs.list(target)? } catch { std.sys.IoError { .. } => Vec.new<std.sys.DirEntry>() }
     for e in entries {
-        if e.name.ends_with(ext) {
-            return true
-        }
+        if e.name.ends_with(ext) { return true }
     }
     false
 }
@@ -140,26 +135,6 @@ pub fn read_file_safe(dir: str, rel: str) -> Option<str> needs { std.sys.Fs } {
     } catch {
         std.sys.IoError { .. } => .None,
         std.Malformed { .. } => .None,
-    }
-}
-
-pub fn tool_available(tool: str) -> bool needs { std.sys.Process } {
-    let args = Vec.new<str>()
-    args.push("-c")
-    args.push("command -v $tool >/dev/null 2>&1")
-    let cmd = std.sys.Command {
-        program: "/bin/sh",
-        args,
-        cwd: "",
-        stdout: .Capture,
-        stderr: .Capture,
-        timeout_ns: 2000000000,
-    }
-    try {
-        let res = std.sys.Process.run_status(cmd)?
-        res.status == std.sys.Exit.Code(0)
-    } catch {
-        std.sys.IoError { .. } => false
     }
 }
 

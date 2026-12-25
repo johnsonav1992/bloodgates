@@ -19,37 +19,57 @@ pub struct DiffStats {
     removed: u64,
 }
 
+fn contains_any(s: str, needles: Vec<str>) -> bool {
+    for n in needles {
+        if s.contains(n) { return true }
+    }
+    false
+}
+
+fn ends_with_any(s: str, suffixes: Vec<str>) -> bool {
+    for suf in suffixes {
+        if s.ends_with(suf) { return true }
+    }
+    false
+}
+
 pub fn is_test_path(path: str) -> bool {
-    path.contains(".test.")
-        || path.contains(".spec.")
-        || path.contains("_test.")
-        || path.contains("_spec.")
-        || path.contains("test_")
-        || path.ends_with("Tests.cs")
-        || path.ends_with("Test.cs")
-        || path.starts_with("tests/")
-        || path.contains("/tests/")
-        || path.contains("__tests__/")
-        || path.starts_with("spec/")
-        || path.contains("/spec/")
+    let parts = Vec.new<str>()
+    parts.push(".test.")
+    parts.push(".spec.")
+    parts.push("_test.")
+    parts.push("_spec.")
+    parts.push("test_")
+    parts.push("/tests/")
+    parts.push("__tests__/")
+    parts.push("/spec/")
+    if contains_any(path, parts) { return true }
+
+    let exts = Vec.new<str>()
+    exts.push("Tests.cs")
+    exts.push("Test.cs")
+    if ends_with_any(path, exts) { return true }
+    path.starts_with("tests/") || path.starts_with("spec/")
 }
 
 pub fn is_doc_or_config(path: str) -> bool {
-    path.ends_with(".md")
-        || path.ends_with(".txt")
-        || path.ends_with(".json")
-        || path.ends_with(".toml")
-        || path.ends_with(".yml")
-        || path.ends_with(".yaml")
-        || path.ends_with(".lock")
-        || path.ends_with(".png")
-        || path.ends_with(".jpg")
-        || path.ends_with(".svg")
-        || path.ends_with(".xml")
-        || path.ends_with(".webmanifest")
-        || path.ends_with(".css")
-        || path.ends_with(".scss")
-        || path.starts_with(".")
+    if path.starts_with(".") { return true }
+    let exts = Vec.new<str>()
+    exts.push(".md")
+    exts.push(".txt")
+    exts.push(".json")
+    exts.push(".toml")
+    exts.push(".yml")
+    exts.push(".yaml")
+    exts.push(".lock")
+    exts.push(".png")
+    exts.push(".jpg")
+    exts.push(".svg")
+    exts.push(".xml")
+    exts.push(".webmanifest")
+    exts.push(".css")
+    exts.push(".scss")
+    ends_with_any(path, exts)
 }
 
 pub fn compute_diff_stats(diff_text: str, changed_file_count: u64) -> DiffStats {
@@ -65,6 +85,20 @@ pub fn compute_diff_stats(diff_text: str, changed_file_count: u64) -> DiffStats 
     DiffStats { files: changed_file_count, added, removed }
 }
 
+fn classify_hygiene_line(added: str) -> Option<str> {
+    if added.contains("console.log(") { return .Some("leftover console.log()") }
+    if added == "debugger" || added == "debugger;" { return .Some("leftover debugger statement") }
+    let py_rb = Vec.new<str>()
+    py_rb.push("binding.pry")
+    py_rb.push("import pdb")
+    py_rb.push("breakpoint()")
+    if contains_any(added, py_rb) { return .Some("leftover interactive debugger") }
+    if added.contains("TODO: remove") || added.contains("FIXME: remove") {
+        return .Some("temporary TODO/FIXME marker")
+    }
+    .None
+}
+
 pub fn scan_diff_hygiene(diff_text: str) -> Vec<HygieneFinding> {
     let findings = Vec.new<HygieneFinding>()
     let current_file = ""
@@ -72,18 +106,9 @@ pub fn scan_diff_hygiene(diff_text: str) -> Vec<HygieneFinding> {
         if line.starts_with("+++ b/") {
             current_file = line[6..line.len()].clone()
         } else if line.starts_with("+") && !line.starts_with("+++") {
-            if is_test_path(current_file) || is_doc_or_config(current_file) {
-                continue
-            }
-            let added = line[1..line.len()].trim()
-            if added.contains("console.log(") {
-                findings.push(HygieneFinding { file: current_file.clone(), reason: "leftover console.log()" })
-            } else if added == "debugger" || added == "debugger;" {
-                findings.push(HygieneFinding { file: current_file.clone(), reason: "leftover debugger statement" })
-            } else if added.contains("binding.pry") || added.contains("import pdb") || added.contains("breakpoint()") {
-                findings.push(HygieneFinding { file: current_file.clone(), reason: "leftover interactive debugger" })
-            } else if added.contains("TODO: remove") || added.contains("FIXME: remove") {
-                findings.push(HygieneFinding { file: current_file.clone(), reason: "temporary TODO/FIXME marker" })
+            if is_test_path(current_file) || is_doc_or_config(current_file) { continue }
+            if classify_hygiene_line(line[1..line.len()].trim()) is .Some(reason) {
+                findings.push(HygieneFinding { file: current_file.clone(), reason })
             }
         }
     }
@@ -113,18 +138,34 @@ pub fn check_commit_scope_warning(stats: DiffStats) -> Option<str> {
     .None
 }
 
-pub fn collect_git_diff(dir: str) -> str needs { std.sys.Process } {
-    let check_repo = Vec.new<str>()
-    check_repo.push("rev-parse")
-    check_repo.push("--is-inside-work-tree")
-    if !git_ok(move check_repo, dir) {
-        return ""
+fn is_git_repo(dir: str) -> bool needs { std.sys.Process } {
+    let args = Vec.new<str>()
+    args.push("rev-parse")
+    args.push("--is-inside-work-tree")
+    git_ok(move args, dir)
+}
+
+fn git_has_head(dir: str) -> bool needs { std.sys.Process } {
+    let args = Vec.new<str>()
+    args.push("rev-parse")
+    args.push("--verify")
+    args.push("HEAD")
+    git_ok(move args, dir)
+}
+
+fn append_unique_lines(raw: str, mut seen: Set<str>, mut out: Vec<str>) {
+    for line in raw.lines() {
+        let t = line.trim()
+        if !t.is_empty() && !seen.contains(t) {
+            seen.insert(t.clone())
+            out.push(t)
+        }
     }
-    let check_head = Vec.new<str>()
-    check_head.push("rev-parse")
-    check_head.push("--verify")
-    check_head.push("HEAD")
-    if git_ok(move check_head, dir) {
+}
+
+pub fn collect_git_diff(dir: str) -> str needs { std.sys.Process } {
+    if !is_git_repo(dir) { return "" }
+    if git_has_head(dir) {
         let a = Vec.new<str>()
         a.push("diff")
         a.push("HEAD")
@@ -147,86 +188,43 @@ pub fn collect_git_diff(dir: str) -> str needs { std.sys.Process } {
 pub fn collect_changed_files(dir: str) -> Vec<str> needs { std.sys.Process } {
     let seen = Set.new<str>()
     let out = Vec.new<str>()
-    let check_repo = Vec.new<str>()
-    check_repo.push("rev-parse")
-    check_repo.push("--is-inside-work-tree")
-    if !git_ok(move check_repo, dir) {
-        return out
-    }
-    let check_head = Vec.new<str>()
-    check_head.push("rev-parse")
-    check_head.push("--verify")
-    check_head.push("HEAD")
-    if git_ok(move check_head, dir) {
-        let a1 = Vec.new<str>()
-        a1.push("diff")
-        a1.push("HEAD")
-        a1.push("--name-only")
-        for line in git_output(move a1, dir).lines() {
-            let t = line.trim()
-            if !t.is_empty() && !seen.contains(t) {
-                seen.insert(t.clone())
-                out.push(t)
-            }
-        }
-    } else {
-        let a1 = Vec.new<str>()
-        a1.push("diff")
-        a1.push("--cached")
-        a1.push("--name-only")
-        for line in git_output(move a1, dir).lines() {
-            let t = line.trim()
-            if !t.is_empty() && !seen.contains(t) {
-                seen.insert(t.clone())
-                out.push(t)
-            }
-        }
-    }
+    if !is_git_repo(dir) { return out }
+    let a1 = Vec.new<str>()
+    a1.push("diff")
+    if git_has_head(dir) { a1.push("HEAD") } else { a1.push("--cached") }
+    a1.push("--name-only")
+    append_unique_lines(git_output(move a1, dir), mut seen, mut out)
     let a2 = Vec.new<str>()
     a2.push("ls-files")
     a2.push("--others")
     a2.push("--exclude-standard")
-    for line in git_output(move a2, dir).lines() {
-        let t = line.trim()
-        if !t.is_empty() && !seen.contains(t) {
-            seen.insert(t.clone())
-            out.push(t)
-        }
-    }
+    append_unique_lines(git_output(move a2, dir), mut seen, mut out)
     out
 }
 
 pub fn collect_all_tracked_files(dir: str) -> Vec<str> needs { std.sys.Process } {
     let out = Vec.new<str>()
-    let check_repo = Vec.new<str>()
-    check_repo.push("rev-parse")
-    check_repo.push("--is-inside-work-tree")
-    if !git_ok(move check_repo, dir) {
-        return out
-    }
+    if !is_git_repo(dir) { return out }
     let a = Vec.new<str>()
     a.push("ls-files")
     for line in git_output(move a, dir).lines() {
         let t = line.trim()
-        if !t.is_empty() && !is_doc_or_config(t) {
-            out.push(t)
-        }
+        if !t.is_empty() && !is_doc_or_config(t) { out.push(t) }
     }
     out
 }
 
-pub fn run_craft_audit(dir: str, audit_files: Vec<str>, changed_files: Vec<str>, diff_text: str, stats: DiffStats, mut checks: Vec<CheckResult>) -> Vec<str> needs { std.sys.Fs } {
-    let warnings = Vec.new<str>()
-    for f in scan_diff_hygiene(diff_text) {
-        warnings.push("[hygiene] ${f.file}: ${f.reason}")
-    }
+fn load_sources(dir: str, paths: Vec<str>) -> Vec<SourceFile> needs { std.sys.Fs } {
     let loaded = Vec.new<SourceFile>()
-    for rel in audit_files {
+    for rel in paths {
         if read_file_safe(dir, rel) is .Some(content) {
             loaded.push(SourceFile { path: rel.clone(), content })
         }
     }
-    let scanned_n = loaded.len()
+    loaded
+}
+
+fn collect_crap_and_quality(loaded: Vec<SourceFile>, mut warnings: Vec<str>) -> (u64, u64) {
     let crap_n: u64 = 0
     let mut_n: u64 = 0
     for sf in loaded {
@@ -239,17 +237,48 @@ pub fn run_craft_audit(dir: str, audit_files: Vec<str>, changed_files: Vec<str>,
             warnings.push("[mutator] ${tf.file}:${tf.line}: ${tf.reason}")
         }
     }
+    (crap_n, mut_n)
+}
+
+fn push_gate_summaries(mut checks: Vec<CheckResult>, scanned_n: u64, crap_n: u64, dry_n: u64, mut_n: u64) {
+    let crap_sum = if crap_n == 0 { "ok ($scanned_n files)" } else { "$crap_n violation(s) ($scanned_n files)" }
+    let dry_sum = if dry_n == 0 { "ok ($scanned_n files)" } else { "$dry_n duplicate block(s) ($scanned_n files)" }
+    let mut_sum = if mut_n == 0 { "ok ($scanned_n files)" } else { "$mut_n finding(s) ($scanned_n files)" }
+    checks.push(CheckResult { name: "crapper", ok: crap_n == 0, elapsed_ms: 0, summary: crap_sum })
+    checks.push(CheckResult { name: "dryer", ok: dry_n == 0, elapsed_ms: 0, summary: dry_sum })
+    checks.push(CheckResult { name: "mutator", ok: mut_n == 0, elapsed_ms: 0, summary: mut_sum })
+}
+
+pub fn run_craft_audit(
+    kind: ProjectKind,
+    dir: str,
+    audit_files: Vec<str>,
+    changed_files: Vec<str>,
+    diff_text: str,
+    stats: DiffStats,
+    do_mutate: bool,
+    timeout_secs: u64,
+    mut checks: Vec<CheckResult>,
+) -> Vec<str> needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    let warnings = Vec.new<str>()
+    for f in scan_diff_hygiene(diff_text) {
+        warnings.push("[hygiene] ${f.file}: ${f.reason}")
+    }
+    let loaded = load_sources(dir, audit_files)
+    let counts = collect_crap_and_quality(loaded, mut warnings)
+    let crap_n = counts.0
+    let mut_n = counts.1
+    if do_mutate {
+        for s in run_live_mutations(kind, dir, loaded, timeout_secs) {
+            mut_n = mut_n + 1
+            warnings.push(s.clone())
+        }
+    }
     let dry_list = analyze_dry(loaded)
     for df in dry_list {
         warnings.push("[dryer] duplicate block: ${df.file_a}:${df.line_a} == ${df.file_b}:${df.line_b}")
     }
-    let crap_sum = if crap_n == 0 { "ok ($scanned_n files)" } else { "$crap_n violation(s) ($scanned_n files)" }
-    let dry_sum = if dry_list.is_empty() { "ok ($scanned_n files)" } else { "${dry_list.len()} duplicate block(s) ($scanned_n files)" }
-    let mut_sum = if mut_n == 0 { "ok ($scanned_n files)" } else { "$mut_n weak assertion(s) ($scanned_n files)" }
-    checks.push(CheckResult { name: "crapper", ok: crap_n == 0, elapsed_ms: 0, summary: crap_sum })
-    checks.push(CheckResult { name: "dryer", ok: dry_list.is_empty(), elapsed_ms: 0, summary: dry_sum })
-    checks.push(CheckResult { name: "mutator", ok: mut_n == 0, elapsed_ms: 0, summary: mut_sum })
-
+    push_gate_summaries(mut checks, loaded.len(), crap_n, dry_list.len(), mut_n)
     if check_test_coverage_warning(changed_files) is .Some(w) { warnings.push("[tests] $w") }
     if check_commit_scope_warning(stats) is .Some(w) { warnings.push("[scope] $w") }
     warnings

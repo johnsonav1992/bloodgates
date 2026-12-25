@@ -1,27 +1,33 @@
 namespace bloodgates
 
+fn compute_verdict(checks: Vec<CheckResult>, warnings: Vec<str>, strict: bool) -> bool {
+    for c in checks {
+        if !c.ok { return false }
+    }
+    !(strict && !warnings.is_empty())
+}
+
+fn log_audit_step(quiet: bool, use_color: bool, do_mutate: bool) needs { std.sys.Stdio } {
+    if quiet { return }
+    let cyan = if use_color { "\u{1b}[1;36m" } else { "" }
+    let reset = if use_color { "\u{1b}[0m" } else { "" }
+    let suffix = if do_mutate { " + live mutation testing" } else { "" }
+    std.sys.Stdio.eprintln("${cyan}[AUDIT]${reset} git diff, CRAP complexity, DRY blocks, test quality$suffix")
+}
+
 pub fn main() -> u8 {
     provide { std.sys.Host } {
-        let env_no_color = std.sys.Env.var("NO_COLOR").is_some()
-        let opts = parse_cli_args(std.os.args(), env_no_color)
+        let opts = parse_cli_args(std.os.args(), std.sys.Env.var("NO_COLOR").is_some())
         if opts.show_help {
             let _ = try { std.sys.Stdio.write_out(help_text())? } catch { std.sys.IoError { .. } => () }
             return 0u8
         }
-
         let use_color = !opts.no_color && !opts.json_mode
         let kind = detect_project_kind(detect_markers(opts.dir))
-        if !opts.json_mode {
-            print_ascii_banner(use_color)
-        }
+        if !opts.json_mode { print_ascii_banner(use_color) }
 
         let checks = run_language_checks(kind, opts.dir, opts.json_mode, use_color, opts.timeout_secs)
-
-        if !opts.json_mode {
-            let cyan = if use_color { "\u{1b}[1;36m" } else { "" }
-            let reset = if use_color { "\u{1b}[0m" } else { "" }
-            std.sys.Stdio.eprintln("${cyan}[AUDIT]${reset} git diff, CRAP complexity, DRY blocks, test quality")
-        }
+        log_audit_step(opts.json_mode, use_color, opts.mutate)
 
         let diff_text = collect_git_diff(opts.dir)
         let changed_files = collect_changed_files(opts.dir)
@@ -31,22 +37,12 @@ pub fn main() -> u8 {
         } else {
             changed_files.clone()
         }
-        let warnings = run_craft_audit(opts.dir, audit_files, changed_files, diff_text, stats, mut checks)
+        let warnings = run_craft_audit(kind, opts.dir, audit_files, changed_files, diff_text, stats, opts.mutate, opts.timeout_secs, mut checks)
 
-        let all_ok = true
-        for c in checks {
-            if !c.ok { all_ok = false }
-        }
-        if opts.strict && !warnings.is_empty() {
-            all_ok = false
-        }
-
+        let all_ok = compute_verdict(checks, warnings, opts.strict)
         let action_log = format_action_log(all_ok, checks, stats, warnings.len())
-        let output = if opts.json_mode {
-            format_json_report(kind, all_ok, checks, stats, warnings, action_log)
-        } else {
-            render_human_report(kind, all_ok, checks, stats, warnings, action_log, use_color)
-        }
+        let data = ReportData { kind, all_ok, checks, stats, warnings, action_log }
+        let output = if opts.json_mode { format_json_report(data) } else { render_human_report(data, use_color) }
         let _ = try { std.sys.Stdio.write_out(output)? } catch { std.sys.IoError { .. } => () }
         if all_ok { 0u8 } else { 1u8 }
     }

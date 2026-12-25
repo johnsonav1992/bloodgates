@@ -7,7 +7,30 @@ pub struct TestQualityFinding {
     reason: str,
 }
 
-/// Built-in MUTATOR / Test-Quality Audit: flags tautological or data-copy assertions in test files.
+@derive(Eq, Show)
+pub struct MutationSpot {
+    file: str,
+    line_idx: u64,
+    original: str,
+    mutated: str,
+}
+
+fn is_tautology_line(t: str) -> bool {
+    let bad = Vec.new<str>()
+    bad.push("assert true")
+    bad.push("assert(true)")
+    bad.push("assert True")
+    bad.push("expect(true).toBe(true)")
+    bad.push("expect(true).toBe(true);")
+    bad.push("assert_eq!(true, true)")
+    bad.push("assert_eq!(true, true);")
+    for b in bad {
+        if t == b { return true }
+    }
+    false
+}
+
+/// Static test-quality audit: flags tautological / data-copy assertions in test files.
 pub fn analyze_test_quality(path: str, source: str) -> Vec<TestQualityFinding> {
     let findings = Vec.new<TestQualityFinding>()
     if is_doc_or_config(path) { return findings }
@@ -15,13 +38,7 @@ pub fn analyze_test_quality(path: str, source: str) -> Vec<TestQualityFinding> {
     let lines = source.lines()
     for i in 0..lines.len() {
         let t = lines[i].trim()
-        if t.starts_with("//") || t.starts_with("#") || t.starts_with("if ") || t.starts_with("|| ") {
-            continue
-        }
-        if t == "assert true" || t == "assert(true)" || t == "assert True"
-            || t == "expect(true).toBe(true)" || t == "expect(true).toBe(true);"
-            || t == "assert_eq!(true, true)" || t == "assert_eq!(true, true);"
-        {
+        if is_tautology_line(t) {
             findings.push(TestQualityFinding {
                 file: path.clone(),
                 line: i + 1,
@@ -32,9 +49,106 @@ pub fn analyze_test_quality(path: str, source: str) -> Vec<TestQualityFinding> {
     findings
 }
 
+pub fn mutate_line(line: str) -> Option<str> {
+    let t = line.trim()
+    if t.is_empty() || t.starts_with("//") || t.starts_with("#") || t.starts_with("assert") {
+        return .None
+    }
+    if line.contains(" == ") { return .Some(line.replace(" == ", " != ")) }
+    if line.contains(" != ") { return .Some(line.replace(" != ", " == ")) }
+    if line.contains(" >= ") { return .Some(line.replace(" >= ", " < ")) }
+    if line.contains(" <= ") { return .Some(line.replace(" <= ", " > ")) }
+    .None
+}
+
+pub fn find_mutation_spots(path: str, source: str, max_spots: u64) -> Vec<MutationSpot> {
+    let spots = Vec.new<MutationSpot>()
+    if is_test_path(path) || is_doc_or_config(path) { return spots }
+    let lines = source.lines()
+    for i in 0..lines.len() {
+        if spots.len() >= max_spots { break }
+        if lines[i].trim().starts_with("test \"") { break }
+        if mutate_line(lines[i]) is .Some(m) {
+            spots.push(MutationSpot {
+                file: path.clone(),
+                line_idx: i,
+                original: lines[i].clone(),
+                mutated: m,
+            })
+        }
+    }
+    spots
+}
+
+fn replace_line_at(source: str, line_idx: u64, replacement: str) -> str {
+    let lines = source.lines()
+    let out = Vec.new<str>()
+    for i in 0..lines.len() {
+        if i == line_idx {
+            out.push(replacement.clone())
+        } else {
+            out.push(lines[i].clone())
+        }
+    }
+    let joined = std.text.join(out, "\n")
+    joined.push("\n")
+    joined
+}
+
+fn all_checks_passed(checks: Vec<CheckResult>) -> bool {
+    for c in checks {
+        if !c.ok { return false }
+    }
+    true
+}
+
+/// Live mutation runner (--mutate): mutates up to 5 spots one at a time, re-runs tests,
+/// restores the original file immediately, and reports surviving mutants.
+pub fn run_live_mutations(
+    kind: ProjectKind,
+    dir: str,
+    sources: Vec<SourceFile>,
+    timeout_secs: u64,
+) -> Vec<str> needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    let survivors = Vec.new<str>()
+    let tested: u64 = 0
+    for sf in sources {
+        if tested >= 5 { break }
+        let spots = find_mutation_spots(sf.path, sf.content, 5 - tested)
+        for sp in spots {
+            let full_path = if dir == "." || dir.is_empty() { sf.path.clone() } else { std.path.join(dir, sf.path) }
+            let mutated_src = replace_line_at(sf.content, sp.line_idx, sp.mutated)
+            let wrote = try { std.sys.write_text(full_path, mutated_src)?; true } catch { std.sys.IoError { .. } => false }
+            if !wrote { continue }
+            let res = run_language_checks(kind, dir, true, false, timeout_secs)
+            let _ = try { std.sys.write_text(full_path, sf.content)? } catch { std.sys.IoError { .. } => () }
+            tested = tested + 1
+            if !res.is_empty() && all_checks_passed(res) {
+                let line_no = sp.line_idx + 1
+                survivors.push("[mutator] surviving mutant at ${sp.file}:$line_no (tests still passed after mutating operator)")
+            }
+        }
+    }
+    survivors
+}
+
 test "analyze_test_quality catches tautological assertions and ignores comments" {
     let bad_test = "test \"fake\" {\n  // assert true\n  assert true\n}\n"
     let findings = analyze_test_quality("tests/fake.blood", bad_test)
     assert findings.len() == 1
     assert findings[0].line == 3
+}
+
+test "mutate_line flips comparison operators and skips comments and asserts" {
+    assert mutate_line("if a == b {") == .Some("if a != b {")
+    assert mutate_line("if x >= 10 {") == .Some("if x < 10 {")
+    assert mutate_line("// if a == b").is_none()
+    assert mutate_line("assert a == b").is_none()
+}
+
+test "find_mutation_spots skips test blocks and respects max_spots" {
+    let src = "fn f(a: u64) -> bool {\n  if a == 1 { return true }\n  a != 2\n}\ntest \"t\" {\n  let x = 1 == 1\n}\n"
+    let spots = find_mutation_spots("src/f.blood", src, 1)
+    assert spots.len() == 1
+    assert spots[0].line_idx == 1
 }
