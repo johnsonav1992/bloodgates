@@ -8,7 +8,7 @@
    \___/   Written in Blood  |  tests | crap | dry | diff
 ```
 
-A fast, zero-config software craftsmanship gate built in [Blood](https://github.com/anomalyco/blood) — inspired by Uncle Bob's Clean Code principles and `ub-mode`, and designed to be effortless for **both humans and coding agents**.
+A fast, zero-config software craftsmanship gate **written in [Blood](https://github.com/anomalyco/blood)** — inspired by Uncle Bob's Clean Code principles and [`unclebob/ub-mode`](https://github.com/unclebob/ub-mode), designed to be effortless for **both humans and coding agents**.
 
 Run one command before you commit or ship. `bloodgates` auto-detects your language, runs your checks and tests (with `CI=true` watch-mode protection and configurable timeouts), runs built-in **CRAP**, **DRY**, **Test-Quality/Mutation**, and **Git Diff** gates, and emits a compact `ACTION-LOG:` line (or `--json` for agents and CI).
 
