@@ -45,6 +45,10 @@ pub fn is_doc_or_config(path: str) -> bool {
         || path.ends_with(".png")
         || path.ends_with(".jpg")
         || path.ends_with(".svg")
+        || path.ends_with(".xml")
+        || path.ends_with(".webmanifest")
+        || path.ends_with(".css")
+        || path.ends_with(".scss")
         || path.starts_with(".")
 }
 
@@ -239,12 +243,12 @@ pub fn run_craft_audit(dir: str, audit_files: Vec<str>, changed_files: Vec<str>,
     for df in dry_list {
         warnings.push("[dryer] duplicate block: ${df.file_a}:${df.line_a} == ${df.file_b}:${df.line_b}")
     }
-    let crap_sum = if crap_n == 0 { "ok ($scanned_n files)" } else { "$crap_n warning(s) ($scanned_n files)" }
+    let crap_sum = if crap_n == 0 { "ok ($scanned_n files)" } else { "$crap_n violation(s) ($scanned_n files)" }
     let dry_sum = if dry_list.is_empty() { "ok ($scanned_n files)" } else { "${dry_list.len()} duplicate block(s) ($scanned_n files)" }
     let mut_sum = if mut_n == 0 { "ok ($scanned_n files)" } else { "$mut_n weak assertion(s) ($scanned_n files)" }
-    checks.push(CheckResult { name: "crapper", ok: true, elapsed_ms: 0, summary: crap_sum })
-    checks.push(CheckResult { name: "dryer", ok: true, elapsed_ms: 0, summary: dry_sum })
-    checks.push(CheckResult { name: "mutator", ok: true, elapsed_ms: 0, summary: mut_sum })
+    checks.push(CheckResult { name: "crapper", ok: crap_n == 0, elapsed_ms: 0, summary: crap_sum })
+    checks.push(CheckResult { name: "dryer", ok: dry_list.is_empty(), elapsed_ms: 0, summary: dry_sum })
+    checks.push(CheckResult { name: "mutator", ok: mut_n == 0, elapsed_ms: 0, summary: mut_sum })
 
     if check_test_coverage_warning(changed_files) is .Some(w) { warnings.push("[tests] $w") }
     if check_commit_scope_warning(stats) is .Some(w) { warnings.push("[scope] $w") }

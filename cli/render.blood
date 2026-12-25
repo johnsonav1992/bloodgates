@@ -97,9 +97,17 @@ pub fn render_human_report(
         report.push("  [$badge] ${c.name} ${dim}(${c.elapsed_ms}ms)${reset} - ${c.summary}\n")
     }
     if !warnings.is_empty() {
-        report.push("  [${yellow}WARN${reset}] Craftsmanship notes (${warnings.len()}):\n")
+        report.push("  [${yellow}NOTES${reset}] Findings (${warnings.len()}):\n")
+        let shown: u64 = 0
         for w in warnings {
-            report.push("    - $w\n")
+            if shown < 25 {
+                report.push("    - $w\n")
+            }
+            shown = shown + 1
+        }
+        if warnings.len() > 25 {
+            let extra = warnings.len() - 25
+            report.push("    ${dim}... and $extra more (use --json for full list)${reset}\n")
         }
     }
     report.push("${dim}$action_log${reset}\n")
