@@ -9,8 +9,11 @@ Run one command before you commit or ship. `bloodgates` auto-detects your langua
 ## Quick Start
 
 ```bash
-# Run in the current repo (streams live test output)
+# Run in the current repo (audits changed files, or the full repo if clean)
 bloodgates
+
+# Force a full-repo audit even when you have uncommitted changes
+bloodgates --all
 
 # Run in another repo
 bloodgates --dir ~/path/to/repo
@@ -18,12 +21,17 @@ bloodgates --dir ~/path/to/repo
 # Machine-readable JSON output (ideal for coding agents & CI)
 bloodgates --json
 
-# Fail with exit code 1 if any craftsmanship warnings exist
+# Also fail on advisory warnings (hygiene, test coverage, commit scope)
 bloodgates --strict
 
 # Custom per-step timeout (default: 120s) or disable ANSI colors
 bloodgates --timeout 60 --no-color
 ```
+
+### How Scoping Works
+- **Dirty working tree (`bloodgates`):** Audits only your **staged, unstaged, and untracked** files. This keeps pre-commit runs fast and prevents legacy debt from blocking small changes.
+- **Clean working tree (`bloodgates`) or `bloodgates --all`:** Automatically audits **all tracked source files** (`git ls-files`) across the repository.
+- **Pass/Fail behavior:** Build/test failures and any `crapper`, `dryer`, or `mutator` violations fail the gate (exit `1`). Advisory checks (diff hygiene, commit scope, test-coverage reminder) report as warnings unless `--strict` is set.
 
 ### Example Output (Human)
 ```text
