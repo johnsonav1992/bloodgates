@@ -26,7 +26,12 @@ pub fn main() -> u8 {
         let diff_text = collect_git_diff(opts.dir)
         let changed_files = collect_changed_files(opts.dir)
         let stats = compute_diff_stats(diff_text, changed_files.len())
-        let warnings = run_craft_audit(opts.dir, changed_files, diff_text, stats, mut checks)
+        let audit_files = if opts.scan_all || changed_files.is_empty() {
+            collect_all_tracked_files(opts.dir)
+        } else {
+            changed_files.clone()
+        }
+        let warnings = run_craft_audit(opts.dir, audit_files, changed_files, diff_text, stats, mut checks)
 
         let all_ok = true
         for c in checks {

@@ -192,17 +192,37 @@ pub fn collect_changed_files(dir: str) -> Vec<str> needs { std.sys.Process } {
     out
 }
 
-pub fn run_craft_audit(dir: str, changed_files: Vec<str>, diff_text: str, stats: DiffStats, mut checks: Vec<CheckResult>) -> Vec<str> needs { std.sys.Fs } {
+pub fn collect_all_tracked_files(dir: str) -> Vec<str> needs { std.sys.Process } {
+    let out = Vec.new<str>()
+    let check_repo = Vec.new<str>()
+    check_repo.push("rev-parse")
+    check_repo.push("--is-inside-work-tree")
+    if !git_ok(move check_repo, dir) {
+        return out
+    }
+    let a = Vec.new<str>()
+    a.push("ls-files")
+    for line in git_output(move a, dir).lines() {
+        let t = line.trim()
+        if !t.is_empty() && !is_doc_or_config(t) {
+            out.push(t)
+        }
+    }
+    out
+}
+
+pub fn run_craft_audit(dir: str, audit_files: Vec<str>, changed_files: Vec<str>, diff_text: str, stats: DiffStats, mut checks: Vec<CheckResult>) -> Vec<str> needs { std.sys.Fs } {
     let warnings = Vec.new<str>()
     for f in scan_diff_hygiene(diff_text) {
         warnings.push("[hygiene] ${f.file}: ${f.reason}")
     }
     let loaded = Vec.new<SourceFile>()
-    for rel in changed_files {
+    for rel in audit_files {
         if read_file_safe(dir, rel) is .Some(content) {
             loaded.push(SourceFile { path: rel.clone(), content })
         }
     }
+    let scanned_n = loaded.len()
     let crap_n: u64 = 0
     let mut_n: u64 = 0
     for sf in loaded {
@@ -219,9 +239,9 @@ pub fn run_craft_audit(dir: str, changed_files: Vec<str>, diff_text: str, stats:
     for df in dry_list {
         warnings.push("[dryer] duplicate block: ${df.file_a}:${df.line_a} == ${df.file_b}:${df.line_b}")
     }
-    let crap_sum = if crap_n == 0 { "ok".clone() } else { "$crap_n complexity warning(s)" }
-    let dry_sum = if dry_list.is_empty() { "ok".clone() } else { "${dry_list.len()} duplicate block(s)" }
-    let mut_sum = if mut_n == 0 { "ok".clone() } else { "$mut_n weak assertion(s)" }
+    let crap_sum = if crap_n == 0 { "ok ($scanned_n files)" } else { "$crap_n warning(s) ($scanned_n files)" }
+    let dry_sum = if dry_list.is_empty() { "ok ($scanned_n files)" } else { "${dry_list.len()} duplicate block(s) ($scanned_n files)" }
+    let mut_sum = if mut_n == 0 { "ok ($scanned_n files)" } else { "$mut_n weak assertion(s) ($scanned_n files)" }
     checks.push(CheckResult { name: "crapper", ok: true, elapsed_ms: 0, summary: crap_sum })
     checks.push(CheckResult { name: "dryer", ok: true, elapsed_ms: 0, summary: dry_sum })
     checks.push(CheckResult { name: "mutator", ok: true, elapsed_ms: 0, summary: mut_sum })
