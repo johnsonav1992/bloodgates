@@ -6,6 +6,21 @@ A fast, zero-config software craftsmanship gate **written in [Blood](https://git
 
 Run one command before you commit or ship. `bloodgates` auto-detects your language, runs your checks and tests (with `CI=true` watch-mode protection and configurable timeouts), runs built-in **CRAP**, **DRY**, **Test-Quality/Mutation**, and **Git Diff** gates, and emits a compact `ACTION-LOG:` line (or `--json` for agents and CI).
 
+## Install
+
+### Prebuilt binary (macOS Apple Silicon & Linux x86_64)
+```bash
+curl -fsSL https://raw.githubusercontent.com/johnsonav1992/bloodgates/main/install.sh | sh
+```
+
+### Build from source (requires [Blood](https://github.com/anomalyco/blood))
+```bash
+git clone https://github.com/johnsonav1992/bloodgates.git
+cd bloodgates
+blood check && blood test && blood build
+cp bloodgates ~/.local/bin/bloodgates
+```
+
 ## Quick Start
 
 ```bash
@@ -88,20 +103,28 @@ Everything is compiled directly into the single `bloodgates` binary — nothing 
 - **MUTATOR (`gates/mutator.blood`):** Runs **real live mutation testing by default** whenever baseline tests pass — mutating comparison/boolean operators (`==`, `!=`, `>=`, `<=`, `&&`, `||`), re-running tests, restoring original files immediately, and failing on surviving mutants — plus a static check for tautological assertions (`assert true`, `expect(true).toBe(true)`). Pass `--no-mutate` to skip live mutations.
 - **Diff Hygiene & Scope (`gates/diff.blood`):** Audits staged, unstaged, and untracked changes for leftover debug statements (`console.log(`, `debugger`, `breakpoint()`, `binding.pry`, `import pdb`, `TODO: remove`) and oversized diffs (>10 files or >400 added lines).
 
-## Contributing
+## Contributing & Releases
 
 Contributions are welcome — especially new language runners, sharper craftsmanship checks, and edge-case tests.
 
 1. Fork the repo and create a branch for your change.
 2. Write behavioral tests first for any new check or language detector.
-3. Dogfood `bloodgates` on itself before opening a PR:
+3. Dogfood `bloodgates` on itself before opening a PR (CI enforces this automatically on every PR):
    ```bash
    blood check
    blood test
    blood build
-   ./bloodgates
+   ./bloodgates --all --no-mutate
    ```
 4. Keep commits small, focused, and easy to review.
+
+### Cutting a Release (Maintainers)
+Pushing a semantic version tag triggers `.github/workflows/release.yml`, which builds `macos-arm64` and `linux-x86_64` tarballs, generates `SHA256SUMS.txt`, and publishes a GitHub Release automatically:
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
 
 ## License
 
