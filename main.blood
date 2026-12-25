@@ -1,4 +1,4 @@
-namespace ubgate
+namespace bloodgates
 
 fn run_step(name: str, program: str, move args: Vec<str>, cwd: str) -> CheckResult needs { std.sys.Process } {
     let cmd = std.sys.Command {
@@ -26,9 +26,8 @@ fn run_step(name: str, program: str, move args: Vec<str>, cwd: str) -> CheckResu
         combined.push("\n")
         combined.push(res.stderr)
     }
-    let lines = combined.lines()
     let first_err = "exit non-zero"
-    for line in lines {
+    for line in combined.lines() {
         let t = line.trim()
         if !t.is_empty() {
             first_err = t
@@ -64,6 +63,26 @@ fn file_exists(dir: str, rel: str) -> bool needs { std.sys.Fs } {
     }
 }
 
+fn tool_available(tool: str) -> bool needs { std.sys.Process } {
+    let args = Vec.new<str>()
+    args.push("-c")
+    args.push("command -v $tool >/dev/null 2>&1")
+    let cmd = std.sys.Command {
+        program: "/bin/sh",
+        args,
+        cwd: "",
+        stdout: .Capture,
+        stderr: .Capture,
+        timeout_ns: 2000000000,
+    }
+    try {
+        let res = std.sys.Process.run_status(cmd)?
+        res.status == std.sys.Exit.Code(0)
+    } catch {
+        std.sys.IoError { .. } => false
+    }
+}
+
 pub fn main() -> u8 {
     provide { std.sys.Host } {
         let args = std.os.args()
@@ -75,7 +94,7 @@ pub fn main() -> u8 {
                 i = i + 2
             } else if args[i] == "-h" || args[i] == "--help" {
                 let _ = try {
-                    std.sys.Stdio.write_out("usage: ubgate [--dir PATH]\nRuns project check/test + git diff hygiene audit in one shot.\n")?
+                    std.sys.Stdio.write_out("usage: bloodgates [--dir PATH]\nOne-shot software craftsmanship gate for coding agents.\n")?
                 } catch {
                     std.sys.IoError { .. } => ()
                 }
@@ -122,7 +141,18 @@ pub fn main() -> u8 {
             .Unknown => {},
         }
 
-        // Git diff & hygiene audit
+        // Auto-run external craftsmanship tools when installed
+        if tool_available("crapper") {
+            checks.push(run_step("crapper", "crapper", Vec.new<str>(), dir))
+        }
+        if tool_available("dryer") {
+            checks.push(run_step("dryer", "dryer", Vec.new<str>(), dir))
+        }
+        if tool_available("mutator") {
+            checks.push(run_step("mutator", "mutator", Vec.new<str>(), dir))
+        }
+
+        // Git diff & craftsmanship audit
         let diff_args = Vec.new<str>()
         diff_args.push("diff")
         let diff_text = git_output(move diff_args, dir)
@@ -139,10 +169,16 @@ pub fn main() -> u8 {
                 changed_files.push(t)
             }
         }
+        let stats = compute_diff_stats(diff_text, changed_files.len())
         let cov_warn = check_test_coverage_warning(changed_files)
+        let scope_warn = check_commit_scope_warning(stats)
 
         let all_ok = true
-        let report = "UB-GATE · project=$kind · changed=${changed_files.len()} file(s)\n"
+        let warn_count: u64 = findings.len()
+        if cov_warn.is_some() { warn_count = warn_count + 1 }
+        if scope_warn.is_some() { warn_count = warn_count + 1 }
+
+        let report = "BLOODGATES · project=$kind · ${stats.files} file(s) (+${stats.added}/-${stats.removed})\n"
         for c in checks {
             if !c.ok {
                 all_ok = false
@@ -159,8 +195,11 @@ pub fn main() -> u8 {
         if cov_warn is .Some(w) {
             report.push("  [WARN] $w\n")
         }
-        let verdict = if all_ok { "VERDICT: PASS" } else { "VERDICT: FAIL" }
-        report.push("$verdict\n")
+        if scope_warn is .Some(w) {
+            report.push("  [WARN] $w\n")
+        }
+        let action_log = format_action_log(all_ok, checks, stats, warn_count)
+        report.push("$action_log\n")
 
         let _ = try { std.sys.Stdio.write_out(report)? } catch { std.sys.IoError { .. } => () }
         if all_ok { 0u8 } else { 1u8 }

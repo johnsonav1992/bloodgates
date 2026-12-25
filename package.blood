@@ -1,5 +1,5 @@
 Package {
-    name: "ubgate"
+    name: "bloodgates"
     version: "0.1.0"
-    entry: "ubgate.main"
+    entry: "bloodgates.main"
 }

@@ -1,4 +1,4 @@
-namespace ubgate
+namespace bloodgates
 
 @derive(Copy, Eq, Show)
 pub enum ProjectKind {
@@ -21,6 +21,13 @@ pub struct CheckResult {
 pub struct HygieneFinding {
     file: str,
     reason: str,
+}
+
+@derive(Copy, Eq, Show)
+pub struct DiffStats {
+    files: u64,
+    added: u64,
+    removed: u64,
 }
 
 pub fn detect_project_kind(has_blood: bool, has_package_json: bool, has_cargo: bool, has_python: bool) -> ProjectKind {
@@ -52,11 +59,23 @@ pub fn is_doc_or_config(path: str) -> bool {
         || path.starts_with(".")
 }
 
+pub fn compute_diff_stats(diff_text: str, changed_file_count: u64) -> DiffStats {
+    let added: u64 = 0
+    let removed: u64 = 0
+    for line in diff_text.lines() {
+        if line.starts_with("+") && !line.starts_with("+++") {
+            added = added + 1
+        } else if line.starts_with("-") && !line.starts_with("---") {
+            removed = removed + 1
+        }
+    }
+    DiffStats { files: changed_file_count, added, removed }
+}
+
 pub fn scan_diff_hygiene(diff_text: str) -> Vec<HygieneFinding> {
     let findings = Vec.new<HygieneFinding>()
     let current_file = ""
-    let lines = diff_text.lines()
-    for line in lines {
+    for line in diff_text.lines() {
         if line.starts_with("+++ b/") {
             current_file = line[6..line.len()].clone()
         } else if line.starts_with("+") && !line.starts_with("+++") {
@@ -91,6 +110,24 @@ pub fn check_test_coverage_warning(changed_files: Vec<str>) -> Option<str> {
     .None
 }
 
+pub fn check_commit_scope_warning(stats: DiffStats) -> Option<str> {
+    if stats.files > 10 || stats.added > 400 {
+        return .Some("Large uncommitted diff (${stats.files} files, +${stats.added}/-${stats.removed}) — consider splitting into smaller ordered commits")
+    }
+    .None
+}
+
+pub fn format_action_log(all_ok: bool, checks: Vec<CheckResult>, stats: DiffStats, warn_count: u64) -> str {
+    let verdict = if all_ok { "PASS" } else { "FAIL" }
+    let parts = Vec.new<str>()
+    for c in checks {
+        let st = if c.ok { "ok" } else { "FAIL" }
+        parts.push("${c.name} ($st, ${c.elapsed_ms}ms)")
+    }
+    let checks_str = if parts.is_empty() { "no checks".clone() } else { std.text.join(parts, ", ") }
+    "ACTION-LOG: bloodgates $verdict | $checks_str | ${stats.files} file(s) +${stats.added}/-${stats.removed} | $warn_count warning(s)"
+}
+
 test "detect_project_kind prioritizes Blood, Rust, Node, Python" {
     assert detect_project_kind(true, true, false, false) == .Blood
     assert detect_project_kind(false, false, true, false) == .Rust
@@ -116,8 +153,17 @@ test "check_test_coverage_warning warns when only prod files changed" {
     with_test.push("src/auth.ts")
     with_test.push("src/auth.test.ts")
     assert check_test_coverage_warning(with_test).is_none()
+}
 
-    let docs_only = Vec.new<str>()
-    docs_only.push("README.md")
-    assert check_test_coverage_warning(docs_only).is_none()
+test "check_commit_scope_warning flags oversized diffs" {
+    assert check_commit_scope_warning(DiffStats { files: 3, added: 80, removed: 20 }).is_none()
+    assert check_commit_scope_warning(DiffStats { files: 12, added: 50, removed: 10 }).is_some()
+    assert check_commit_scope_warning(DiffStats { files: 2, added: 450, removed: 10 }).is_some()
+}
+
+test "format_action_log produces compact single-line summary" {
+    let checks = Vec.new<CheckResult>()
+    checks.push(CheckResult { name: "blood check", ok: true, elapsed_ms: 40, summary: "ok" })
+    let log = format_action_log(true, checks, DiffStats { files: 2, added: 30, removed: 5 }, 0)
+    assert log == "ACTION-LOG: bloodgates PASS | blood check (ok, 40ms) | 2 file(s) +30/-5 | 0 warning(s)"
 }

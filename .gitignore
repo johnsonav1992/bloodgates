@@ -1,10 +1,7 @@
 .blood/
-*.exe
-*.dll
-*.pdb
-*.lib
-*.exp
 *.o
-*.obj
-/ubgate
-/ubgate
+*.d
+*.ll
+*.bc
+*.s
+/bloodgates
