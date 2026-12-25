@@ -1,0 +1,93 @@
+namespace bloodgates
+
+@derive(Eq, Show)
+pub struct CrapFinding {
+    file: str,
+    line: u64,
+    fn_name: str,
+    length: u64,
+    complexity: u64,
+}
+
+fn is_fn_header(trimmed: str) -> bool {
+    trimmed.starts_with("fn ")
+        || trimmed.starts_with("pub fn ")
+        || trimmed.starts_with("priv fn ")
+        || trimmed.starts_with("def ")
+        || trimmed.starts_with("defp ")
+        || trimmed.starts_with("async def ")
+        || trimmed.starts_with("func ")
+        || trimmed.starts_with("function ")
+        || trimmed.starts_with("export function ")
+        || trimmed.starts_with("async function ")
+        || trimmed.starts_with("export async function ")
+}
+
+fn extract_fn_name(trimmed: str) -> str {
+    let parts = trimmed.split("(")
+    if parts.is_empty() { return "anonymous".clone() }
+    let words = parts[0].trim().split(" ")
+    if words.is_empty() { return "anonymous".clone() }
+    words[words.len() - 1].trim()
+}
+
+fn branch_weight(trimmed: str) -> u64 {
+    let score: u64 = 0
+    if trimmed.starts_with("if ") || trimmed.contains(" if ") || trimmed.starts_with("elif ") { score = score + 1 }
+    if trimmed.starts_with("for ") || trimmed.starts_with("while ") || trimmed.starts_with("loop ") { score = score + 1 }
+    if trimmed.starts_with("match ") || trimmed.starts_with("switch ") || trimmed.starts_with("case ") { score = score + 1 }
+    if trimmed.contains("&&") { score = score + 1 }
+    if trimmed.contains("||") { score = score + 1 }
+    if trimmed.starts_with("catch") || trimmed.starts_with("except") || trimmed.starts_with("rescue") { score = score + 1 }
+    score
+}
+
+/// Built-in CRAPPER: flags functions exceeding 50 lines or cyclomatic complexity > 10.
+pub fn analyze_crap(path: str, source: str) -> Vec<CrapFinding> {
+    let findings = Vec.new<CrapFinding>()
+    if is_test_path(path) || is_doc_or_config(path) {
+        return findings
+    }
+    let lines = source.lines()
+    let in_fn = false
+    let fn_name = ""
+    let fn_start: u64 = 0
+    let fn_len: u64 = 0
+    let complexity: u64 = 1
+
+    for i in 0..lines.len() {
+        let trimmed = lines[i].trim()
+        if trimmed.starts_with("test \"") {
+            if in_fn && (fn_len > 50 || complexity > 10) {
+                findings.push(CrapFinding { file: path.clone(), line: fn_start, fn_name: fn_name.clone(), length: fn_len, complexity })
+            }
+            in_fn = false
+        } else if is_fn_header(trimmed) {
+            if in_fn && (fn_len > 50 || complexity > 10) {
+                findings.push(CrapFinding { file: path.clone(), line: fn_start, fn_name: fn_name.clone(), length: fn_len, complexity })
+            }
+            in_fn = true
+            fn_name = extract_fn_name(trimmed)
+            fn_start = i + 1
+            fn_len = 1
+            complexity = 1 + branch_weight(trimmed)
+        } else if in_fn {
+            fn_len = fn_len + 1
+            complexity = complexity + branch_weight(trimmed)
+        }
+    }
+    if in_fn && (fn_len > 50 || complexity > 10) {
+        findings.push(CrapFinding { file: path.clone(), line: fn_start, fn_name: fn_name.clone(), length: fn_len, complexity })
+    }
+    findings
+}
+
+test "analyze_crap flags overly complex functions and passes simple ones" {
+    let simple = "fn add(a: u64, b: u64) -> u64 {\n  a + b\n}\n"
+    assert analyze_crap("src/math.blood", simple).is_empty()
+
+    let complex = "fn messy(x: u64) -> u64 {\n  if x == 1 && x > 0 { return 1 }\n  if x == 2 || x == 3 { return 2 }\n  if x == 4 && x > 0 { return 3 }\n  if x == 5 || x == 6 { return 4 }\n  if x == 7 && x > 0 { return 5 }\n  if x == 8 { return 6 }\n  0\n}\n"
+    let res = analyze_crap("src/messy.blood", complex)
+    assert res.len() == 1
+    assert res[0].fn_name == "messy"
+}

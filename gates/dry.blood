@@ -1,0 +1,82 @@
+namespace bloodgates
+
+@derive(Eq, Show)
+pub struct DryFinding {
+    file_a: str,
+    line_a: u64,
+    file_b: str,
+    line_b: u64,
+    snippet: str,
+}
+
+fn is_trivial_line(trimmed: str) -> bool {
+    trimmed.is_empty()
+        || trimmed == "{"
+        || trimmed == "}"
+        || trimmed == "},"
+        || trimmed == ")"
+        || trimmed == "),"
+        || trimmed.starts_with("//")
+        || trimmed.starts_with("#")
+        || trimmed.starts_with("import ")
+        || trimmed.starts_with("use ")
+}
+
+/// Built-in DRYER: detects repeated 5-line non-trivial code blocks across files.
+pub fn analyze_dry(files: Vec<SourceFile>) -> Vec<DryFinding> {
+    let findings = Vec.new<DryFinding>()
+    let seen_file = Map.new<str, str>()
+    let seen_line = Map.new<str, u64>()
+    let reported = Set.new<str>()
+
+    for f in files {
+        if is_doc_or_config(f.path) { continue }
+        let raw_lines = f.content.lines()
+        let norm_lines = Vec.new<str>()
+        let orig_nums = Vec.new<u64>()
+        for i in 0..raw_lines.len() {
+            let t = raw_lines[i].trim()
+            if !is_trivial_line(t) {
+                norm_lines.push(t)
+                orig_nums.push(i + 1)
+            }
+        }
+        if norm_lines.len() < 5 { continue }
+        let i: u64 = 0
+        while i < norm_lines.len() - 4 {
+            let block = "${norm_lines[i]}\n${norm_lines[i + 1]}\n${norm_lines[i + 2]}\n${norm_lines[i + 3]}\n${norm_lines[i + 4]}"
+            if seen_file.contains(block) {
+                if !reported.contains(block) {
+                    let fa = seen_file.lookup(block) ?? f.path.clone()
+                    let la = seen_line.lookup(block) ?? 1
+                    reported.insert(block.clone())
+                    findings.push(DryFinding {
+                        file_a: fa,
+                        line_a: la,
+                        file_b: f.path.clone(),
+                        line_b: orig_nums[i],
+                        snippet: norm_lines[i].clone(),
+                    })
+                    i = i + 5
+                    continue
+                }
+            } else {
+                seen_file.insert(block.clone(), f.path.clone())
+                seen_line.insert(block.clone(), orig_nums[i])
+            }
+            i = i + 1
+        }
+    }
+    findings
+}
+
+test "analyze_dry detects duplicated 5-line code blocks across files" {
+    let files = Vec.new<SourceFile>()
+    let dup = "let a = fetch_user(id)\nlet b = validate_role(a)\nlet c = build_token(b)\nlet d = sign_token(c)\nreturn d\n"
+    files.push(SourceFile { path: "src/auth.ts", content: dup.clone() })
+    files.push(SourceFile { path: "src/admin.ts", content: dup.clone() })
+    let findings = analyze_dry(files)
+    assert findings.len() == 1
+    assert findings[0].file_a == "src/auth.ts"
+    assert findings[0].file_b == "src/admin.ts"
+}

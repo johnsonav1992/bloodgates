@@ -1,0 +1,138 @@
+namespace bloodgates
+
+@derive(Copy, Eq, Show)
+pub enum ProjectKind {
+    Blood,
+    Rust,
+    Go,
+    Node,
+    Python,
+    Ruby,
+    JavaMaven,
+    JavaGradle,
+    Swift,
+    Elixir,
+    Zig,
+    Make,
+    Unknown,
+}
+
+@derive(Copy, Eq, Show)
+pub enum NodePkgManager {
+    Bun,
+    Pnpm,
+    Yarn,
+    Npm,
+}
+
+@derive(Copy, Eq)
+pub struct ProjectMarkers {
+    has_blood: bool = false,
+    has_cargo: bool = false,
+    has_go: bool = false,
+    has_package_json: bool = false,
+    has_python: bool = false,
+    has_ruby: bool = false,
+    has_maven: bool = false,
+    has_gradle: bool = false,
+    has_swift: bool = false,
+    has_elixir: bool = false,
+    has_zig: bool = false,
+    has_makefile: bool = false,
+}
+
+pub fn detect_project_kind(m: ProjectMarkers) -> ProjectKind {
+    if m.has_blood { return .Blood }
+    if m.has_cargo { return .Rust }
+    if m.has_go { return .Go }
+    if m.has_package_json { return .Node }
+    if m.has_python { return .Python }
+    if m.has_ruby { return .Ruby }
+    if m.has_maven { return .JavaMaven }
+    if m.has_gradle { return .JavaGradle }
+    if m.has_swift { return .Swift }
+    if m.has_elixir { return .Elixir }
+    if m.has_zig { return .Zig }
+    if m.has_makefile { return .Make }
+    .Unknown
+}
+
+pub fn detect_node_pm(has_bun: bool, has_pnpm: bool, has_yarn: bool) -> NodePkgManager {
+    if has_bun { return .Bun }
+    if has_pnpm { return .Pnpm }
+    if has_yarn { return .Yarn }
+    .Npm
+}
+
+pub fn package_json_has_script(pkg_text: str, script_name: str) -> bool {
+    let needle = "\"$script_name\":"
+    let needle_sp = "\"$script_name\" :"
+    if !pkg_text.contains(needle) && !pkg_text.contains(needle_sp) {
+        return false
+    }
+    if script_name == "test" && pkg_text.contains("no test specified") {
+        return false
+    }
+    true
+}
+
+pub fn project_label(k: ProjectKind) -> str {
+    match k {
+        .Blood => "Blood",
+        .Rust => "Rust",
+        .Go => "Go",
+        .Node => "Node/JS/TS",
+        .Python => "Python",
+        .Ruby => "Ruby",
+        .JavaMaven => "Java (Maven)",
+        .JavaGradle => "Java/Kotlin (Gradle)",
+        .Swift => "Swift",
+        .Elixir => "Elixir",
+        .Zig => "Zig",
+        .Make => "Make",
+        .Unknown => "Unknown",
+    }
+}
+
+pub fn detect_markers(dir: str) -> ProjectMarkers needs { std.sys.Fs } {
+    ProjectMarkers {
+        has_blood: file_exists(dir, "package.blood") || file_exists(dir, "workspace.blood"),
+        has_cargo: file_exists(dir, "Cargo.toml"),
+        has_go: file_exists(dir, "go.mod"),
+        has_package_json: file_exists(dir, "package.json"),
+        has_python: file_exists(dir, "pyproject.toml") || file_exists(dir, "pytest.ini") || file_exists(dir, "setup.py") || file_exists(dir, "requirements.txt"),
+        has_ruby: file_exists(dir, "Gemfile"),
+        has_maven: file_exists(dir, "pom.xml"),
+        has_gradle: file_exists(dir, "build.gradle") || file_exists(dir, "build.gradle.kts"),
+        has_swift: file_exists(dir, "Package.swift"),
+        has_elixir: file_exists(dir, "mix.exs"),
+        has_zig: file_exists(dir, "build.zig"),
+        has_makefile: file_exists(dir, "Makefile"),
+    }
+}
+
+test "detect_project_kind recognizes all 12 common stacks" {
+    assert detect_project_kind(ProjectMarkers { has_blood: true }) == .Blood
+    assert detect_project_kind(ProjectMarkers { has_cargo: true }) == .Rust
+    assert detect_project_kind(ProjectMarkers { has_go: true }) == .Go
+    assert detect_project_kind(ProjectMarkers { has_package_json: true }) == .Node
+    assert detect_project_kind(ProjectMarkers { has_python: true }) == .Python
+    assert detect_project_kind(ProjectMarkers { has_ruby: true }) == .Ruby
+    assert detect_project_kind(ProjectMarkers { has_maven: true }) == .JavaMaven
+    assert detect_project_kind(ProjectMarkers { has_gradle: true }) == .JavaGradle
+    assert detect_project_kind(ProjectMarkers { has_swift: true }) == .Swift
+    assert detect_project_kind(ProjectMarkers { has_elixir: true }) == .Elixir
+    assert detect_project_kind(ProjectMarkers { has_zig: true }) == .Zig
+    assert detect_project_kind(ProjectMarkers { has_makefile: true }) == .Make
+    assert detect_project_kind(ProjectMarkers {}) == .Unknown
+}
+
+test "package_json_has_script detects real scripts and ignores npm placeholder" {
+    let real = "{\"scripts\":{\"test\":\"vitest run\",\"typecheck\":\"tsc --noEmit\"}}"
+    assert package_json_has_script(real, "test")
+    assert package_json_has_script(real, "typecheck")
+    assert !package_json_has_script(real, "lint")
+
+    let placeholder = "{\"scripts\":{\"test\":\"echo \\\"Error: no test specified\\\" && exit 1\"}}"
+    assert !package_json_has_script(placeholder, "test")
+}

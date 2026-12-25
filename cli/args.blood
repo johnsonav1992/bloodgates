@@ -1,0 +1,53 @@
+namespace bloodgates
+
+pub struct CliOpts {
+    dir: str = ".",
+    json_mode: bool = false,
+    no_color: bool = false,
+    strict: bool = false,
+    show_help: bool = false,
+}
+
+pub fn help_text() -> str {
+    "bloodgates - One-shot software craftsmanship gate for humans & coding agents\n\nUSAGE:\n  bloodgates [--dir PATH] [--json] [--strict] [--no-color] [-h|--help]\n\nFLAGS:\n  --dir PATH   Run gate in a specific repository (default: current directory)\n  --json       Output machine-readable JSON (ideal for agents & CI)\n  --strict     Exit 1 if any craftsmanship warnings are reported\n  --no-color   Disable ANSI color codes\n  -h, --help   Show this help message\n\nAUTO-DETECTED LANGUAGES (12):\n  Blood, Rust, Go, Node/JS/TS (bun/pnpm/yarn/npm), Python, Ruby,\n  Java/Kotlin (Maven/Gradle), Swift, Elixir, Zig, and Make.\n\nEXIT CODES:\n  0 = passed   |   1 = failed (or warnings with --strict)\n"
+}
+
+pub fn parse_cli_args(args: Vec<str>, env_no_color: bool) -> CliOpts {
+    let opts = CliOpts { no_color: env_no_color }
+    let i: u64 = 0
+    while i < args.len() {
+        let a = args[i]
+        if a == "--dir" && i + 1 < args.len() {
+            opts.dir = args[i + 1].clone()
+            i = i + 2
+        } else if a == "--json" {
+            opts.json_mode = true
+            i = i + 1
+        } else if a == "--no-color" {
+            opts.no_color = true
+            i = i + 1
+        } else if a == "--strict" {
+            opts.strict = true
+            i = i + 1
+        } else if a == "-h" || a == "--help" {
+            opts.show_help = true
+            i = i + 1
+        } else {
+            i = i + 1
+        }
+    }
+    opts
+}
+
+test "parse_cli_args parses flags and respects env_no_color" {
+    let args = Vec.new<str>()
+    args.push("--dir")
+    args.push("/tmp/repo")
+    args.push("--json")
+    args.push("--strict")
+    let opts = parse_cli_args(args, true)
+    assert opts.dir == "/tmp/repo"
+    assert opts.json_mode
+    assert opts.strict
+    assert opts.no_color
+}

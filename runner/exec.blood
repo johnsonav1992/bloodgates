@@ -1,0 +1,110 @@
+namespace bloodgates
+
+@derive(Eq, Show)
+pub struct CheckResult {
+    name: str,
+    ok: bool,
+    elapsed_ms: u64,
+    summary: str,
+}
+
+pub fn extract_failure_line(combined: str) -> str {
+    let last_non_empty = ""
+    for line in combined.lines() {
+        let t = line.trim()
+        if t.is_empty() || t.starts_with("> ") {
+            continue
+        }
+        last_non_empty = t.clone()
+        if t.starts_with("FAIL") || t.starts_with("not ok") || t.contains("Error:") || t.contains("error:") || t.contains("AssertionError") || t.contains("failed") {
+            return t
+        }
+    }
+    if !last_non_empty.is_empty() { last_non_empty } else { "exit non-zero".clone() }
+}
+
+pub fn run_step(name: str, program: str, move args: Vec<str>, cwd: str, quiet: bool, use_color: bool) -> CheckResult needs { std.sys.Process, std.sys.Stdio } {
+    if !quiet {
+        let cyan = if use_color { "\u{1b}[1;36m" } else { "" }
+        let reset = if use_color { "\u{1b}[0m" } else { "" }
+        std.sys.Stdio.eprintln("${cyan}[RUN]${reset} $name")
+    }
+    let stream_mode = if quiet { std.sys.Stream.Capture } else { std.sys.Stream.Inherit }
+    let cmd = std.sys.Command {
+        program: program.clone(),
+        args,
+        cwd: cwd.clone(),
+        stdout: stream_mode.clone(),
+        stderr: stream_mode,
+        timeout_ns: 120000000000,
+    }
+    let res_opt: Option<std.sys.Output> = try {
+        .Some(std.sys.Process.run_status(cmd)?)
+    } catch {
+        std.sys.IoError { .. } => .None,
+    }
+    let .Some(res) = res_opt else {
+        return CheckResult { name: name.clone(), ok: false, elapsed_ms: 0, summary: "tool '$program' not found on PATH" }
+    }
+    if res.status == std.sys.Exit.Code(0) {
+        return CheckResult { name: name.clone(), ok: true, elapsed_ms: res.elapsed_ms, summary: "ok" }
+    }
+    let combined = res.stdout.clone()
+    if !res.stderr.is_empty() {
+        combined.push("\n")
+        combined.push(res.stderr)
+    }
+    CheckResult { name: name.clone(), ok: false, elapsed_ms: res.elapsed_ms, summary: extract_failure_line(combined) }
+}
+
+pub fn git_output(move args: Vec<str>, cwd: str) -> str needs { std.sys.Process } {
+    let cmd = std.sys.Command {
+        program: "git",
+        args,
+        cwd: cwd.clone(),
+        stdout: .Capture,
+        stderr: .Capture,
+        timeout_ns: 5000000000,
+    }
+    try {
+        let res = std.sys.Process.run_status(cmd)?
+        res.stdout
+    } catch {
+        std.sys.IoError { .. } => ""
+    }
+}
+
+pub fn file_exists(dir: str, rel: str) -> bool needs { std.sys.Fs } {
+    let p = if dir == "." || dir.is_empty() { rel.clone() } else { std.path.join(dir, rel) }
+    try { std.sys.Fs.exists(p)? } catch { std.sys.IoError { .. } => false }
+}
+
+pub fn read_file_safe(dir: str, rel: str) -> Option<str> needs { std.sys.Fs } {
+    let p = if dir == "." || dir.is_empty() { rel.clone() } else { std.path.join(dir, rel) }
+    try {
+        .Some(std.sys.Fs.read_text(p)?)
+    } catch {
+        std.sys.IoError { .. } => .None,
+        std.Malformed { .. } => .None,
+    }
+}
+
+pub fn tool_available(tool: str) -> bool needs { std.sys.Process } {
+    let args = Vec.new<str>()
+    args.push("-c")
+    args.push("command -v $tool >/dev/null 2>&1")
+    let cmd = std.sys.Command {
+        program: "/bin/sh",
+        args,
+        cwd: "",
+        stdout: .Capture,
+        stderr: .Capture,
+        timeout_ns: 2000000000,
+    }
+    try {
+        let res = std.sys.Process.run_status(cmd)?
+        res.status == std.sys.Exit.Code(0)
+    } catch {
+        std.sys.IoError { .. } => false
+    }
+}

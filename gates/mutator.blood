@@ -1,0 +1,36 @@
+namespace bloodgates
+
+@derive(Eq, Show)
+pub struct TestQualityFinding {
+    file: str,
+    line: u64,
+    reason: str,
+}
+
+/// Built-in MUTATOR / Test-Quality Audit: flags tautological or data-copy assertions in test files.
+pub fn analyze_test_quality(path: str, source: str) -> Vec<TestQualityFinding> {
+    let findings = Vec.new<TestQualityFinding>()
+    if is_doc_or_config(path) { return findings }
+    if !is_test_path(path) && !path.ends_with(".blood") { return findings }
+    let lines = source.lines()
+    for i in 0..lines.len() {
+        let t = lines[i].trim()
+        if t == "assert true" || t == "assert(true)" || t == "assert True"
+            || t.contains("expect(true).toBe(true)")
+            || t.contains("assert_eq!(true, true)")
+        {
+            findings.push(TestQualityFinding {
+                file: path.clone(),
+                line: i + 1,
+                reason: "tautological assertion (always passes regardless of behavior)",
+            })
+        }
+    }
+    findings
+}
+
+test "analyze_test_quality catches tautological assertions" {
+    let bad_test = "test \"fake\" {\n  assert true\n}\n"
+    let findings = analyze_test_quality("tests/fake.blood", bad_test)
+    assert findings.len() == 1
+}

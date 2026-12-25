@@ -1,0 +1,111 @@
+namespace bloodgates
+
+fn run_node_checks(dir: str, quiet: bool, use_color: bool, mut checks: Vec<CheckResult>) needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    let pm = detect_node_pm(
+        file_exists(dir, "bun.lock") || file_exists(dir, "bun.lockb"),
+        file_exists(dir, "pnpm-lock.yaml"),
+        file_exists(dir, "yarn.lock"),
+    )
+    let bin = match pm { .Bun => "bun", .Pnpm => "pnpm", .Yarn => "yarn", .Npm => "npm" }
+    let pkg_text = read_file_safe(dir, "package.json") ?? ""
+    if package_json_has_script(pkg_text, "typecheck") {
+        let a = Vec.new<str>()
+        a.push("run")
+        a.push("typecheck")
+        checks.push(run_step("$bin run typecheck", bin, move a, dir, quiet, use_color))
+    }
+    if package_json_has_script(pkg_text, "test") {
+        let a = Vec.new<str>()
+        a.push("test")
+        checks.push(run_step("$bin test", bin, move a, dir, quiet, use_color))
+    }
+}
+
+pub fn run_language_checks(kind: ProjectKind, dir: str, quiet: bool, use_color: bool) -> Vec<CheckResult> needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    let checks = Vec.new<CheckResult>()
+    match kind {
+        .Blood => {
+            let a1 = Vec.new<str>()
+            a1.push("check")
+            checks.push(run_step("blood check", "blood", move a1, dir, quiet, use_color))
+            let a2 = Vec.new<str>()
+            a2.push("test")
+            checks.push(run_step("blood test", "blood", move a2, dir, quiet, use_color))
+        },
+        .Rust => {
+            let a1 = Vec.new<str>()
+            a1.push("check")
+            checks.push(run_step("cargo check", "cargo", move a1, dir, quiet, use_color))
+            let a2 = Vec.new<str>()
+            a2.push("test")
+            checks.push(run_step("cargo test", "cargo", move a2, dir, quiet, use_color))
+        },
+        .Go => {
+            let a1 = Vec.new<str>()
+            a1.push("vet")
+            a1.push("./...")
+            checks.push(run_step("go vet", "go", move a1, dir, quiet, use_color))
+            let a2 = Vec.new<str>()
+            a2.push("test")
+            a2.push("./...")
+            checks.push(run_step("go test", "go", move a2, dir, quiet, use_color))
+        },
+        .Node => run_node_checks(dir, quiet, use_color, mut checks),
+        .Python => {
+            if tool_available("pytest") {
+                checks.push(run_step("pytest", "pytest", Vec.new<str>(), dir, quiet, use_color))
+            } else {
+                let a = Vec.new<str>()
+                a.push("-m")
+                a.push("pytest")
+                checks.push(run_step("python3 -m pytest", "python3", move a, dir, quiet, use_color))
+            }
+        },
+        .Ruby => {
+            let a = Vec.new<str>()
+            a.push("exec")
+            if file_exists(dir, "spec") {
+                a.push("rspec")
+                checks.push(run_step("bundle exec rspec", "bundle", move a, dir, quiet, use_color))
+            } else {
+                a.push("rake")
+                a.push("test")
+                checks.push(run_step("bundle exec rake test", "bundle", move a, dir, quiet, use_color))
+            }
+        },
+        .JavaMaven => {
+            let a = Vec.new<str>()
+            a.push("test")
+            checks.push(run_step("mvn test", "mvn", move a, dir, quiet, use_color))
+        },
+        .JavaGradle => {
+            let bin = if file_exists(dir, "gradlew") { "./gradlew" } else { "gradle" }
+            let a = Vec.new<str>()
+            a.push("test")
+            checks.push(run_step("$bin test", bin, move a, dir, quiet, use_color))
+        },
+        .Swift => {
+            let a = Vec.new<str>()
+            a.push("test")
+            checks.push(run_step("swift test", "swift", move a, dir, quiet, use_color))
+        },
+        .Elixir => {
+            let a = Vec.new<str>()
+            a.push("test")
+            checks.push(run_step("mix test", "mix", move a, dir, quiet, use_color))
+        },
+        .Zig => {
+            let a = Vec.new<str>()
+            a.push("build")
+            a.push("test")
+            checks.push(run_step("zig build test", "zig", move a, dir, quiet, use_color))
+        },
+        .Make => {
+            let a = Vec.new<str>()
+            a.push("test")
+            checks.push(run_step("make test", "make", move a, dir, quiet, use_color))
+        },
+        .Unknown => {},
+    }
+    checks
+}
