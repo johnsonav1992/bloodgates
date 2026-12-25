@@ -9,7 +9,7 @@ pub fn print_ascii_banner(use_color: bool) needs { std.sys.Stdio } {
     std.sys.Stdio.eprintln("    ${red}/ \\    | _ )| |  / _ \\ / _ \\|   \\ / __| /_\\_   _| __/ __|${reset}")
     std.sys.Stdio.eprintln("   ${red}/ ' \\   | _ \\| |_| (_) | (_) | |) | (_ |/ _ \\| | | _|\\__ \\${reset}")
     std.sys.Stdio.eprintln("  ${red}|     |  |___/|____\\___/ \\___/|___/ \\___/_/ \\_\\_| |___|___/${reset}")
-    std.sys.Stdio.eprintln("   ${red}\\___/${reset}   ${dim}Written in Blood  |  tests | crap | dry | diff${reset}")
+    std.sys.Stdio.eprintln("   ${red}\\___/${reset}   ${red}Written in Blood${reset}  ${dim}|  tests | crap | dry | diff${reset}")
     std.sys.Stdio.eprintln("")
 }
 
