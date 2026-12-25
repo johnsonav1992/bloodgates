@@ -51,7 +51,7 @@ ACTION-LOG: bloodgates PASS | blood check (ok, 5ms), blood test (ok, 34ms), crap
 {"ok":true,"project":"Blood","diff":{"files":2,"added":42,"removed":8},"checks":[{"name":"blood check","ok":true,"elapsed_ms":5,"summary":"ok"},{"name":"blood test","ok":true,"elapsed_ms":34,"summary":"ok"},{"name":"crapper","ok":true,"elapsed_ms":0,"summary":"ok"},{"name":"dryer","ok":true,"elapsed_ms":0,"summary":"ok"},{"name":"mutator","ok":true,"elapsed_ms":0,"summary":"ok"}],"warnings":[],"action_log":"ACTION-LOG: bloodgates PASS | blood check (ok, 5ms), blood test (ok, 34ms), crapper (ok, 0ms), dryer (ok, 0ms), mutator (ok, 0ms) | 2 file(s) +42/-8 | 0 warning(s)"}
 ```
 
-## Supported Languages (12 Auto-Detected Stacks)
+## Supported Languages (13 Auto-Detected Stacks)
 
 | Language / Stack | Detected By | Commands Run |
 |---|---|---|
@@ -63,6 +63,7 @@ ACTION-LOG: bloodgates PASS | blood check (ok, 5ms), blood test (ok, 34ms), crap
 | **Ruby** | `Gemfile` | `bundle exec rspec` (or `bundle exec rake test`) |
 | **Java (Maven)** | `pom.xml` | `mvn test` |
 | **Java / Kotlin (Gradle)** | `build.gradle` / `build.gradle.kts` | `./gradlew test` or `gradle test` |
+| **C# / .NET** | `*.csproj`, `*.sln`, `global.json` | `dotnet test` |
 | **Swift** | `Package.swift` | `swift test` |
 | **Elixir** | `mix.exs` | `mix test` |
 | **Zig** | `build.zig` | `zig build test` |

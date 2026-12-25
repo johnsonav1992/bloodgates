@@ -10,7 +10,7 @@ pub struct CliOpts {
 }
 
 pub fn help_text() -> str {
-    "bloodgates - One-shot software craftsmanship gate for humans & coding agents\n\nUSAGE:\n  bloodgates [--dir PATH] [--json] [--strict] [--timeout SECS] [--no-color] [-h|--help]\n\nFLAGS:\n  --dir PATH       Run gate in a specific repository (default: current directory)\n  --json           Output machine-readable JSON (ideal for agents & CI)\n  --strict         Exit 1 if any craftsmanship warnings are reported\n  --timeout SECS   Per-step timeout in seconds (default: 120, 0 = none)\n  --no-color       Disable ANSI color codes\n  -h, --help       Show this help message\n\nAUTO-DETECTED LANGUAGES (12):\n  Blood, Rust, Go, Node/JS/TS (bun/pnpm/yarn/npm), Python, Ruby,\n  Java/Kotlin (Maven/Gradle), Swift, Elixir, Zig, and Make.\n\nEXIT CODES:\n  0 = passed   |   1 = failed (or warnings with --strict)\n"
+    "bloodgates - One-shot software craftsmanship gate for humans & coding agents\n\nUSAGE:\n  bloodgates [--dir PATH] [--json] [--strict] [--timeout SECS] [--no-color] [-h|--help]\n\nFLAGS:\n  --dir PATH       Run gate in a specific repository (default: current directory)\n  --json           Output machine-readable JSON (ideal for agents & CI)\n  --strict         Exit 1 if any craftsmanship warnings are reported\n  --timeout SECS   Per-step timeout in seconds (default: 120, 0 = none)\n  --no-color       Disable ANSI color codes\n  -h, --help       Show this help message\n\nAUTO-DETECTED LANGUAGES (13):\n  Blood, Rust, Go, Node/JS/TS (bun/pnpm/yarn/npm), Python, Ruby,\n  Java/Kotlin (Maven/Gradle), C#/.NET, Swift, Elixir, Zig, and Make.\n\nEXIT CODES:\n  0 = passed   |   1 = failed (or warnings with --strict)\n"
 }
 
 pub fn parse_cli_args(args: Vec<str>, env_no_color: bool) -> CliOpts {

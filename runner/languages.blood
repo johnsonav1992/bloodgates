@@ -84,6 +84,11 @@ pub fn run_language_checks(kind: ProjectKind, dir: str, quiet: bool, use_color: 
             a.push("test")
             checks.push(run_step("$bin test", bin, move a, dir, quiet, use_color, timeout_secs))
         },
+        .DotNet => {
+            let a = Vec.new<str>()
+            a.push("test")
+            checks.push(run_step("dotnet test", "dotnet", move a, dir, quiet, use_color, timeout_secs))
+        },
         .Swift => {
             let a = Vec.new<str>()
             a.push("test")

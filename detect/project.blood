@@ -10,6 +10,7 @@ pub enum ProjectKind {
     Ruby,
     JavaMaven,
     JavaGradle,
+    DotNet,
     Swift,
     Elixir,
     Zig,
@@ -35,6 +36,7 @@ pub struct ProjectMarkers {
     has_ruby: bool = false,
     has_maven: bool = false,
     has_gradle: bool = false,
+    has_dotnet: bool = false,
     has_swift: bool = false,
     has_elixir: bool = false,
     has_zig: bool = false,
@@ -50,6 +52,7 @@ pub fn detect_project_kind(m: ProjectMarkers) -> ProjectKind {
     if m.has_ruby { return .Ruby }
     if m.has_maven { return .JavaMaven }
     if m.has_gradle { return .JavaGradle }
+    if m.has_dotnet { return .DotNet }
     if m.has_swift { return .Swift }
     if m.has_elixir { return .Elixir }
     if m.has_zig { return .Zig }
@@ -86,6 +89,7 @@ pub fn project_label(k: ProjectKind) -> str {
         .Ruby => "Ruby",
         .JavaMaven => "Java (Maven)",
         .JavaGradle => "Java/Kotlin (Gradle)",
+        .DotNet => "C#/.NET",
         .Swift => "Swift",
         .Elixir => "Elixir",
         .Zig => "Zig",
@@ -104,6 +108,7 @@ pub fn detect_markers(dir: str) -> ProjectMarkers needs { std.sys.Fs } {
         has_ruby: file_exists(dir, "Gemfile"),
         has_maven: file_exists(dir, "pom.xml"),
         has_gradle: file_exists(dir, "build.gradle") || file_exists(dir, "build.gradle.kts"),
+        has_dotnet: has_file_with_ext(dir, ".csproj") || has_file_with_ext(dir, ".sln") || file_exists(dir, "global.json"),
         has_swift: file_exists(dir, "Package.swift"),
         has_elixir: file_exists(dir, "mix.exs"),
         has_zig: file_exists(dir, "build.zig"),
@@ -120,6 +125,7 @@ test "detect_project_kind recognizes all 12 common stacks" {
     assert detect_project_kind(ProjectMarkers { has_ruby: true }) == .Ruby
     assert detect_project_kind(ProjectMarkers { has_maven: true }) == .JavaMaven
     assert detect_project_kind(ProjectMarkers { has_gradle: true }) == .JavaGradle
+    assert detect_project_kind(ProjectMarkers { has_dotnet: true }) == .DotNet
     assert detect_project_kind(ProjectMarkers { has_swift: true }) == .Swift
     assert detect_project_kind(ProjectMarkers { has_elixir: true }) == .Elixir
     assert detect_project_kind(ProjectMarkers { has_zig: true }) == .Zig
@@ -144,21 +150,21 @@ test "detect_node_pm picks bun, pnpm, yarn, or npm by priority" {
     assert detect_node_pm(false, false, false) == .Npm
 }
 
-test "detect_markers inspects a real TempDir filesystem" {
+test "detect_markers inspects a real TempDir filesystem for Go and .NET" {
     provide { std.sys.Host } {
         let ok = try {
             let tmp = std.r#test.TempDir.with_prefix("bloodgates-detect-")?
             let dir_path = tmp.path()
-            let p = std.path.join(dir_path, "go.mod")
+            let p = std.path.join(dir_path, "App.csproj")
             let wrote = try {
-                std.sys.write_text(p, "module example.com/demo\n")?
+                std.sys.write_text(p, "<Project Sdk=\"Microsoft.NET.Sdk\"></Project>\n")?
                 true
             } catch {
                 std.sys.IoError { .. } => false,
             }
-            let is_go = wrote && detect_project_kind(detect_markers(dir_path)) == .Go
+            let is_dotnet = wrote && detect_project_kind(detect_markers(dir_path)) == .DotNet
             std.r#test.TempDir.close(move tmp)?
-            is_go
+            is_dotnet
         } catch {
             std.sys.IoError { .. } => false,
         }

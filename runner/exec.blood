@@ -118,6 +118,21 @@ pub fn file_exists(dir: str, rel: str) -> bool needs { std.sys.Fs } {
     try { std.sys.Fs.exists(p)? } catch { std.sys.IoError { .. } => false }
 }
 
+pub fn has_file_with_ext(dir: str, ext: str) -> bool needs { std.sys.Fs } {
+    let target = if dir.is_empty() { ".".clone() } else { dir.clone() }
+    let entries = try {
+        std.sys.Fs.list(target)?
+    } catch {
+        std.sys.IoError { .. } => Vec.new<std.sys.DirEntry>(),
+    }
+    for e in entries {
+        if e.name.ends_with(ext) {
+            return true
+        }
+    }
+    false
+}
+
 pub fn read_file_safe(dir: str, rel: str) -> Option<str> needs { std.sys.Fs } {
     let p = if dir == "." || dir.is_empty() { rel.clone() } else { std.path.join(dir, rel) }
     try {

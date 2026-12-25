@@ -25,6 +25,8 @@ pub fn is_test_path(path: str) -> bool {
         || path.contains("_test.")
         || path.contains("_spec.")
         || path.contains("test_")
+        || path.ends_with("Tests.cs")
+        || path.ends_with("Test.cs")
         || path.starts_with("tests/")
         || path.contains("/tests/")
         || path.contains("__tests__/")
