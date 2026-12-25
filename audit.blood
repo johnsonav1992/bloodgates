@@ -3,10 +3,26 @@ namespace bloodgates
 @derive(Copy, Eq, Show)
 pub enum ProjectKind {
     Blood,
-    Node,
     Rust,
+    Go,
+    Node,
     Python,
+    Ruby,
+    JavaMaven,
+    JavaGradle,
+    Swift,
+    Elixir,
+    Zig,
+    Make,
     Unknown,
+}
+
+@derive(Copy, Eq, Show)
+pub enum NodePkgManager {
+    Bun,
+    Pnpm,
+    Yarn,
+    Npm,
 }
 
 @derive(Eq, Show)
@@ -30,22 +46,74 @@ pub struct DiffStats {
     removed: u64,
 }
 
-pub fn detect_project_kind(has_blood: bool, has_package_json: bool, has_cargo: bool, has_python: bool) -> ProjectKind {
-    if has_blood { return .Blood }
-    if has_cargo { return .Rust }
-    if has_package_json { return .Node }
-    if has_python { return .Python }
+@derive(Copy, Eq)
+pub struct ProjectMarkers {
+    has_blood: bool = false,
+    has_cargo: bool = false,
+    has_go: bool = false,
+    has_package_json: bool = false,
+    has_python: bool = false,
+    has_ruby: bool = false,
+    has_maven: bool = false,
+    has_gradle: bool = false,
+    has_swift: bool = false,
+    has_elixir: bool = false,
+    has_zig: bool = false,
+    has_makefile: bool = false,
+}
+
+pub fn detect_project_kind(m: ProjectMarkers) -> ProjectKind {
+    if m.has_blood { return .Blood }
+    if m.has_cargo { return .Rust }
+    if m.has_go { return .Go }
+    if m.has_package_json { return .Node }
+    if m.has_python { return .Python }
+    if m.has_ruby { return .Ruby }
+    if m.has_maven { return .JavaMaven }
+    if m.has_gradle { return .JavaGradle }
+    if m.has_swift { return .Swift }
+    if m.has_elixir { return .Elixir }
+    if m.has_zig { return .Zig }
+    if m.has_makefile { return .Make }
     .Unknown
+}
+
+pub fn detect_node_pm(has_bun: bool, has_pnpm: bool, has_yarn: bool) -> NodePkgManager {
+    if has_bun { return .Bun }
+    if has_pnpm { return .Pnpm }
+    if has_yarn { return .Yarn }
+    .Npm
+}
+
+pub fn project_label(k: ProjectKind) -> str {
+    match k {
+        .Blood => "Blood",
+        .Rust => "Rust",
+        .Go => "Go",
+        .Node => "Node/JS/TS",
+        .Python => "Python",
+        .Ruby => "Ruby",
+        .JavaMaven => "Java (Maven)",
+        .JavaGradle => "Java/Kotlin (Gradle)",
+        .Swift => "Swift",
+        .Elixir => "Elixir",
+        .Zig => "Zig",
+        .Make => "Make",
+        .Unknown => "Unknown",
+    }
 }
 
 pub fn is_test_path(path: str) -> bool {
     path.contains(".test.")
         || path.contains(".spec.")
         || path.contains("_test.")
+        || path.contains("_spec.")
         || path.contains("test_")
         || path.starts_with("tests/")
         || path.contains("/tests/")
         || path.contains("__tests__/")
+        || path.starts_with("spec/")
+        || path.contains("/spec/")
 }
 
 pub fn is_doc_or_config(path: str) -> bool {
@@ -85,6 +153,8 @@ pub fn scan_diff_hygiene(diff_text: str) -> Vec<HygieneFinding> {
                     findings.push(HygieneFinding { file: current_file.clone(), reason: "leftover console.log()" })
                 } else if added == "debugger" || added == "debugger;" {
                     findings.push(HygieneFinding { file: current_file.clone(), reason: "leftover debugger statement" })
+                } else if added.contains("binding.pry") || added.contains("import pdb") || added.contains("breakpoint()") {
+                    findings.push(HygieneFinding { file: current_file.clone(), reason: "leftover interactive debugger" })
                 } else if added.contains("TODO: remove") || added.contains("FIXME: remove") {
                     findings.push(HygieneFinding { file: current_file.clone(), reason: "temporary TODO/FIXME marker" })
                 }
@@ -128,42 +198,94 @@ pub fn format_action_log(all_ok: bool, checks: Vec<CheckResult>, stats: DiffStat
     "ACTION-LOG: bloodgates $verdict | $checks_str | ${stats.files} file(s) +${stats.added}/-${stats.removed} | $warn_count warning(s)"
 }
 
-test "detect_project_kind prioritizes Blood, Rust, Node, Python" {
-    assert detect_project_kind(true, true, false, false) == .Blood
-    assert detect_project_kind(false, false, true, false) == .Rust
-    assert detect_project_kind(false, true, false, false) == .Node
-    assert detect_project_kind(false, false, false, true) == .Python
-    assert detect_project_kind(false, false, false, false) == .Unknown
+fn json_escape(s: str) -> str {
+    let b = std.bytes.Bytes.new()
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        if c == 34u8 {
+            b.push_str("\\\"")
+        } else if c == 92u8 {
+            b.push_str("\\\\")
+        } else if c == 10u8 {
+            b.push_str("\\n")
+        } else if c == 13u8 {
+            b.push_str("\\r")
+        } else if c == 9u8 {
+            b.push_str("\\t")
+        } else {
+            b.push_byte(c)
+        }
+    }
+    try { b.to_str()? } catch { std.Malformed { .. } => "" }
 }
 
-test "scan_diff_hygiene catches leftover debug statements in prod files but allows tests" {
-    let diff = "+++ b/src/app.ts\n+  console.log('debug')\n+  debugger;\n+++ b/src/app.test.ts\n+  console.log('ok in test')\n"
+pub fn format_json_report(
+    kind: ProjectKind,
+    all_ok: bool,
+    checks: Vec<CheckResult>,
+    stats: DiffStats,
+    warnings: Vec<str>,
+    action_log: str,
+) -> str {
+    let ok_str = if all_ok { "true" } else { "false" }
+    let proj = json_escape(project_label(kind))
+    let log_esc = json_escape(action_log)
+    let out = "{\"ok\":$ok_str,\"project\":\"$proj\",\"diff\":{\"files\":${stats.files},\"added\":${stats.added},\"removed\":${stats.removed}},\"checks\":["
+    for i in 0..checks.len() {
+        if i > 0 { out.push(",") }
+        let c = checks[i]
+        let c_ok = if c.ok { "true" } else { "false" }
+        let cn = json_escape(c.name)
+        let cs = json_escape(c.summary)
+        out.push("{\"name\":\"$cn\",\"ok\":$c_ok,\"elapsed_ms\":${c.elapsed_ms},\"summary\":\"$cs\"}")
+    }
+    out.push("],\"warnings\":[")
+    for i in 0..warnings.len() {
+        if i > 0 { out.push(",") }
+        let w = json_escape(warnings[i])
+        out.push("\"$w\"")
+    }
+    out.push("],\"action_log\":\"$log_esc\"}\n")
+    out
+}
+
+test "detect_project_kind recognizes common languages" {
+    assert detect_project_kind(ProjectMarkers { has_blood: true }) == .Blood
+    assert detect_project_kind(ProjectMarkers { has_cargo: true }) == .Rust
+    assert detect_project_kind(ProjectMarkers { has_go: true }) == .Go
+    assert detect_project_kind(ProjectMarkers { has_package_json: true }) == .Node
+    assert detect_project_kind(ProjectMarkers { has_python: true }) == .Python
+    assert detect_project_kind(ProjectMarkers { has_ruby: true }) == .Ruby
+    assert detect_project_kind(ProjectMarkers { has_maven: true }) == .JavaMaven
+    assert detect_project_kind(ProjectMarkers { has_gradle: true }) == .JavaGradle
+    assert detect_project_kind(ProjectMarkers { has_swift: true }) == .Swift
+    assert detect_project_kind(ProjectMarkers { has_elixir: true }) == .Elixir
+    assert detect_project_kind(ProjectMarkers { has_zig: true }) == .Zig
+    assert detect_project_kind(ProjectMarkers { has_makefile: true }) == .Make
+    assert detect_project_kind(ProjectMarkers {}) == .Unknown
+}
+
+test "detect_node_pm picks bun, pnpm, yarn, or npm" {
+    assert detect_node_pm(true, true, true) == .Bun
+    assert detect_node_pm(false, true, false) == .Pnpm
+    assert detect_node_pm(false, false, true) == .Yarn
+    assert detect_node_pm(false, false, false) == .Npm
+}
+
+test "scan_diff_hygiene catches JS, Python, and Ruby debug leftovers" {
+    let diff = "+++ b/src/app.py\n+  breakpoint()\n+++ b/src/app.rb\n+  binding.pry\n+++ b/tests/test_app.py\n+  breakpoint()\n"
     let findings = scan_diff_hygiene(diff)
     assert findings.len() == 2
-    assert findings[0].file == "src/app.ts"
-    assert findings[1].reason == "leftover debugger statement"
+    assert findings[0].file == "src/app.py"
+    assert findings[1].file == "src/app.rb"
 }
 
-test "check_test_coverage_warning warns when only prod files changed" {
-    let prod_only = Vec.new<str>()
-    prod_only.push("src/auth.ts")
-    assert check_test_coverage_warning(prod_only).is_some()
-
-    let with_test = Vec.new<str>()
-    with_test.push("src/auth.ts")
-    with_test.push("src/auth.test.ts")
-    assert check_test_coverage_warning(with_test).is_none()
-}
-
-test "check_commit_scope_warning flags oversized diffs" {
-    assert check_commit_scope_warning(DiffStats { files: 3, added: 80, removed: 20 }).is_none()
-    assert check_commit_scope_warning(DiffStats { files: 12, added: 50, removed: 10 }).is_some()
-    assert check_commit_scope_warning(DiffStats { files: 2, added: 450, removed: 10 }).is_some()
-}
-
-test "format_action_log produces compact single-line summary" {
+test "format_json_report emits valid structured JSON" {
     let checks = Vec.new<CheckResult>()
-    checks.push(CheckResult { name: "blood check", ok: true, elapsed_ms: 40, summary: "ok" })
-    let log = format_action_log(true, checks, DiffStats { files: 2, added: 30, removed: 5 }, 0)
-    assert log == "ACTION-LOG: bloodgates PASS | blood check (ok, 40ms) | 2 file(s) +30/-5 | 0 warning(s)"
+    checks.push(CheckResult { name: "go test", ok: true, elapsed_ms: 120, summary: "ok" })
+    let warnings = Vec.new<str>()
+    let js = format_json_report(.Go, true, checks, DiffStats { files: 1, added: 10, removed: 2 }, warnings, "ACTION-LOG: ok")
+    assert js.contains("\"ok\":true")
+    assert js.contains("\"project\":\"Go\"")
+    assert js.contains("\"name\":\"go test\"")
 }

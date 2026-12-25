@@ -1,5 +1,9 @@
 namespace bloodgates
 
+fn help_text() -> str {
+    "bloodgates — One-shot software craftsmanship gate for humans & coding agents\n\nUSAGE:\n  bloodgates [--dir PATH] [--json] [-h|--help]\n\nFLAGS:\n  --dir PATH   Run gate in a specific repository (default: current directory)\n  --json       Output machine-readable JSON (ideal for agents & CI)\n  -h, --help   Show this help message\n\nAUTO-DETECTED LANGUAGES:\n  Blood, Rust, Go, Node/JS/TS (bun/pnpm/yarn/npm), Python, Ruby,\n  Java/Kotlin (Maven/Gradle), Swift, Elixir, Zig, and Make.\n\nEXIT CODES:\n  0 = all checks passed   |   1 = one or more checks failed\n"
+}
+
 fn run_step(name: str, program: str, move args: Vec<str>, cwd: str) -> CheckResult needs { std.sys.Process } {
     let cmd = std.sys.Command {
         program: program.clone(),
@@ -87,29 +91,38 @@ pub fn main() -> u8 {
     provide { std.sys.Host } {
         let args = std.os.args()
         let dir = "."
+        let json_mode = false
         let i: u64 = 0
         while i < args.len() {
             if args[i] == "--dir" && i + 1 < args.len() {
                 dir = args[i + 1].clone()
                 i = i + 2
+            } else if args[i] == "--json" {
+                json_mode = true
+                i = i + 1
             } else if args[i] == "-h" || args[i] == "--help" {
-                let _ = try {
-                    std.sys.Stdio.write_out("usage: bloodgates [--dir PATH]\nOne-shot software craftsmanship gate for coding agents.\n")?
-                } catch {
-                    std.sys.IoError { .. } => ()
-                }
+                let _ = try { std.sys.Stdio.write_out(help_text())? } catch { std.sys.IoError { .. } => () }
                 return 0u8
             } else {
                 i = i + 1
             }
         }
 
-        let kind = detect_project_kind(
-            file_exists(dir, "package.blood") || file_exists(dir, "workspace.blood"),
-            file_exists(dir, "package.json"),
-            file_exists(dir, "Cargo.toml"),
-            file_exists(dir, "pyproject.toml") || file_exists(dir, "pytest.ini"),
-        )
+        let markers = ProjectMarkers {
+            has_blood: file_exists(dir, "package.blood") || file_exists(dir, "workspace.blood"),
+            has_cargo: file_exists(dir, "Cargo.toml"),
+            has_go: file_exists(dir, "go.mod"),
+            has_package_json: file_exists(dir, "package.json"),
+            has_python: file_exists(dir, "pyproject.toml") || file_exists(dir, "pytest.ini") || file_exists(dir, "setup.py") || file_exists(dir, "requirements.txt"),
+            has_ruby: file_exists(dir, "Gemfile"),
+            has_maven: file_exists(dir, "pom.xml"),
+            has_gradle: file_exists(dir, "build.gradle") || file_exists(dir, "build.gradle.kts"),
+            has_swift: file_exists(dir, "Package.swift"),
+            has_elixir: file_exists(dir, "mix.exs"),
+            has_zig: file_exists(dir, "build.zig"),
+            has_makefile: file_exists(dir, "Makefile"),
+        }
+        let kind = detect_project_kind(markers)
 
         let checks = Vec.new<CheckResult>()
         match kind {
@@ -129,14 +142,72 @@ pub fn main() -> u8 {
                 a2.push("test")
                 checks.push(run_step("cargo test", "cargo", move a2, dir))
             },
+            .Go => {
+                let a1 = Vec.new<str>()
+                a1.push("vet")
+                a1.push("./...")
+                checks.push(run_step("go vet", "go", move a1, dir))
+                let a2 = Vec.new<str>()
+                a2.push("test")
+                a2.push("./...")
+                checks.push(run_step("go test", "go", move a2, dir))
+            },
             .Node => {
+                let pm = detect_node_pm(
+                    file_exists(dir, "bun.lock") || file_exists(dir, "bun.lockb"),
+                    file_exists(dir, "pnpm-lock.yaml"),
+                    file_exists(dir, "yarn.lock"),
+                )
+                let bin = match pm {
+                    .Bun => "bun",
+                    .Pnpm => "pnpm",
+                    .Yarn => "yarn",
+                    .Npm => "npm",
+                }
                 let a1 = Vec.new<str>()
                 a1.push("test")
-                checks.push(run_step("npm test", "npm", move a1, dir))
+                checks.push(run_step("$bin test", bin, move a1, dir))
             },
             .Python => {
+                checks.push(run_step("pytest", "pytest", Vec.new<str>(), dir))
+            },
+            .Ruby => {
                 let a1 = Vec.new<str>()
-                checks.push(run_step("pytest", "pytest", move a1, dir))
+                a1.push("exec")
+                a1.push("rspec")
+                checks.push(run_step("bundle exec rspec", "bundle", move a1, dir))
+            },
+            .JavaMaven => {
+                let a1 = Vec.new<str>()
+                a1.push("test")
+                checks.push(run_step("mvn test", "mvn", move a1, dir))
+            },
+            .JavaGradle => {
+                let bin = if file_exists(dir, "gradlew") { "./gradlew" } else { "gradle" }
+                let a1 = Vec.new<str>()
+                a1.push("test")
+                checks.push(run_step("$bin test", bin, move a1, dir))
+            },
+            .Swift => {
+                let a1 = Vec.new<str>()
+                a1.push("test")
+                checks.push(run_step("swift test", "swift", move a1, dir))
+            },
+            .Elixir => {
+                let a1 = Vec.new<str>()
+                a1.push("test")
+                checks.push(run_step("mix test", "mix", move a1, dir))
+            },
+            .Zig => {
+                let a1 = Vec.new<str>()
+                a1.push("build")
+                a1.push("test")
+                checks.push(run_step("zig build test", "zig", move a1, dir))
+            },
+            .Make => {
+                let a1 = Vec.new<str>()
+                a1.push("test")
+                checks.push(run_step("make test", "make", move a1, dir))
             },
             .Unknown => {},
         }
@@ -173,35 +244,39 @@ pub fn main() -> u8 {
         let cov_warn = check_test_coverage_warning(changed_files)
         let scope_warn = check_commit_scope_warning(stats)
 
+        let warnings = Vec.new<str>()
+        for f in findings {
+            warnings.push("${f.file}: ${f.reason}")
+        }
+        if cov_warn is .Some(w) { warnings.push(w) }
+        if scope_warn is .Some(w) { warnings.push(w) }
+
         let all_ok = true
-        let warn_count: u64 = findings.len()
-        if cov_warn.is_some() { warn_count = warn_count + 1 }
-        if scope_warn.is_some() { warn_count = warn_count + 1 }
-
-        let report = "BLOODGATES · project=$kind · ${stats.files} file(s) (+${stats.added}/-${stats.removed})\n"
         for c in checks {
-            if !c.ok {
-                all_ok = false
-            }
-            let badge = if c.ok { "PASS" } else { "FAIL" }
-            report.push("  [$badge] ${c.name} (${c.elapsed_ms}ms) — ${c.summary}\n")
+            if !c.ok { all_ok = false }
         }
-        if !findings.is_empty() {
-            report.push("  [WARN] Hygiene findings (${findings.len()}):\n")
-            for f in findings {
-                report.push("    - ${f.file}: ${f.reason}\n")
-            }
-        }
-        if cov_warn is .Some(w) {
-            report.push("  [WARN] $w\n")
-        }
-        if scope_warn is .Some(w) {
-            report.push("  [WARN] $w\n")
-        }
-        let action_log = format_action_log(all_ok, checks, stats, warn_count)
-        report.push("$action_log\n")
+        let action_log = format_action_log(all_ok, checks, stats, warnings.len())
 
-        let _ = try { std.sys.Stdio.write_out(report)? } catch { std.sys.IoError { .. } => () }
+        let output = if json_mode {
+            format_json_report(kind, all_ok, checks, stats, warnings, action_log)
+        } else {
+            let proj = project_label(kind)
+            let report = "BLOODGATES · $proj · ${stats.files} file(s) (+${stats.added}/-${stats.removed})\n"
+            for c in checks {
+                let badge = if c.ok { "PASS" } else { "FAIL" }
+                report.push("  [$badge] ${c.name} (${c.elapsed_ms}ms) — ${c.summary}\n")
+            }
+            if !warnings.is_empty() {
+                report.push("  [WARN] Craftsmanship notes (${warnings.len()}):\n")
+                for w in warnings {
+                    report.push("    - $w\n")
+                }
+            }
+            report.push("$action_log\n")
+            report
+        }
+
+        let _ = try { std.sys.Stdio.write_out(output)? } catch { std.sys.IoError { .. } => () }
         if all_ok { 0u8 } else { 1u8 }
     }
 }
