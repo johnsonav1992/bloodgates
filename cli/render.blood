@@ -5,11 +5,11 @@ pub fn print_ascii_banner(proj: str, use_color: bool) needs { std.sys.Stdio } {
     let dim = if use_color { "\u{1b}[2m" } else { "" }
     let reset = if use_color { "\u{1b}[0m" } else { "" }
     std.sys.Stdio.eprintln("")
-    std.sys.Stdio.eprintln("     ${red}.${reset}")
-    std.sys.Stdio.eprintln("    ${red}/ \\${reset}")
-    std.sys.Stdio.eprintln("   ${red}/   \\${reset}      ${red}BLOODGATES${reset}  ${dim}[$proj]${reset}")
-    std.sys.Stdio.eprintln("  ${red}(  `  )${reset}     ${red}========================================${reset}")
-    std.sys.Stdio.eprintln("   ${red}'---'${reset}      ${dim}craftsmanship gate: tests | crap | dry | diff${reset}")
+    std.sys.Stdio.eprintln("      ${red}.${reset}")
+    std.sys.Stdio.eprintln("     ${red}/ \\${reset}")
+    std.sys.Stdio.eprintln("    ${red}/ ' \\${reset}     ${red}BLOODGATES${reset}  ${dim}[$proj]${reset}")
+    std.sys.Stdio.eprintln("   ${red}|     |${reset}    ${red}========================================${reset}")
+    std.sys.Stdio.eprintln("    ${red}\\___/${reset}     ${dim}craftsmanship gate: tests | crap | dry | diff${reset}")
     std.sys.Stdio.eprintln("")
 }
 
