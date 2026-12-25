@@ -1,0 +1,168 @@
+namespace ubgate
+
+fn run_step(name: str, program: str, move args: Vec<str>, cwd: str) -> CheckResult needs { std.sys.Process } {
+    let cmd = std.sys.Command {
+        program: program.clone(),
+        args,
+        cwd: cwd.clone(),
+        stdout: .Capture,
+        stderr: .Capture,
+        timeout_ns: 0,
+    }
+    let res_opt: Option<std.sys.Output> = try {
+        .Some(std.sys.Process.run_status(cmd)?)
+    } catch {
+        std.sys.IoError { .. } => .None,
+    }
+    let .Some(res) = res_opt else {
+        return CheckResult { name: name.clone(), ok: false, elapsed_ms: 0, summary: "failed to spawn $program" }
+    }
+    let ok = res.status == std.sys.Exit.Code(0)
+    if ok {
+        return CheckResult { name: name.clone(), ok: true, elapsed_ms: res.elapsed_ms, summary: "ok" }
+    }
+    let combined = res.stdout.clone()
+    if !res.stderr.is_empty() {
+        combined.push("\n")
+        combined.push(res.stderr)
+    }
+    let lines = combined.lines()
+    let first_err = "exit non-zero"
+    for line in lines {
+        let t = line.trim()
+        if !t.is_empty() {
+            first_err = t
+            break
+        }
+    }
+    CheckResult { name: name.clone(), ok: false, elapsed_ms: res.elapsed_ms, summary: first_err }
+}
+
+fn git_output(move args: Vec<str>, cwd: str) -> str needs { std.sys.Process } {
+    let cmd = std.sys.Command {
+        program: "git",
+        args,
+        cwd: cwd.clone(),
+        stdout: .Capture,
+        stderr: .Capture,
+        timeout_ns: 5000000000,
+    }
+    try {
+        let res = std.sys.Process.run_status(cmd)?
+        res.stdout
+    } catch {
+        std.sys.IoError { .. } => ""
+    }
+}
+
+fn file_exists(dir: str, rel: str) -> bool needs { std.sys.Fs } {
+    let p = if dir == "." || dir.is_empty() { rel.clone() } else { std.path.join(dir, rel) }
+    try {
+        std.sys.Fs.exists(p)?
+    } catch {
+        std.sys.IoError { .. } => false
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        let dir = "."
+        let i: u64 = 0
+        while i < args.len() {
+            if args[i] == "--dir" && i + 1 < args.len() {
+                dir = args[i + 1].clone()
+                i = i + 2
+            } else if args[i] == "-h" || args[i] == "--help" {
+                let _ = try {
+                    std.sys.Stdio.write_out("usage: ubgate [--dir PATH]\nRuns project check/test + git diff hygiene audit in one shot.\n")?
+                } catch {
+                    std.sys.IoError { .. } => ()
+                }
+                return 0u8
+            } else {
+                i = i + 1
+            }
+        }
+
+        let kind = detect_project_kind(
+            file_exists(dir, "package.blood") || file_exists(dir, "workspace.blood"),
+            file_exists(dir, "package.json"),
+            file_exists(dir, "Cargo.toml"),
+            file_exists(dir, "pyproject.toml") || file_exists(dir, "pytest.ini"),
+        )
+
+        let checks = Vec.new<CheckResult>()
+        match kind {
+            .Blood => {
+                let a1 = Vec.new<str>()
+                a1.push("check")
+                checks.push(run_step("blood check", "blood", move a1, dir))
+                let a2 = Vec.new<str>()
+                a2.push("test")
+                checks.push(run_step("blood test", "blood", move a2, dir))
+            },
+            .Rust => {
+                let a1 = Vec.new<str>()
+                a1.push("check")
+                checks.push(run_step("cargo check", "cargo", move a1, dir))
+                let a2 = Vec.new<str>()
+                a2.push("test")
+                checks.push(run_step("cargo test", "cargo", move a2, dir))
+            },
+            .Node => {
+                let a1 = Vec.new<str>()
+                a1.push("test")
+                checks.push(run_step("npm test", "npm", move a1, dir))
+            },
+            .Python => {
+                let a1 = Vec.new<str>()
+                checks.push(run_step("pytest", "pytest", move a1, dir))
+            },
+            .Unknown => {},
+        }
+
+        // Git diff & hygiene audit
+        let diff_args = Vec.new<str>()
+        diff_args.push("diff")
+        let diff_text = git_output(move diff_args, dir)
+        let findings = scan_diff_hygiene(diff_text)
+
+        let name_args = Vec.new<str>()
+        name_args.push("diff")
+        name_args.push("--name-only")
+        let changed_raw = git_output(move name_args, dir)
+        let changed_files = Vec.new<str>()
+        for line in changed_raw.lines() {
+            let t = line.trim()
+            if !t.is_empty() {
+                changed_files.push(t)
+            }
+        }
+        let cov_warn = check_test_coverage_warning(changed_files)
+
+        let all_ok = true
+        let report = "UB-GATE · project=$kind · changed=${changed_files.len()} file(s)\n"
+        for c in checks {
+            if !c.ok {
+                all_ok = false
+            }
+            let badge = if c.ok { "PASS" } else { "FAIL" }
+            report.push("  [$badge] ${c.name} (${c.elapsed_ms}ms) — ${c.summary}\n")
+        }
+        if !findings.is_empty() {
+            report.push("  [WARN] Hygiene findings (${findings.len()}):\n")
+            for f in findings {
+                report.push("    - ${f.file}: ${f.reason}\n")
+            }
+        }
+        if cov_warn is .Some(w) {
+            report.push("  [WARN] $w\n")
+        }
+        let verdict = if all_ok { "VERDICT: PASS" } else { "VERDICT: FAIL" }
+        report.push("$verdict\n")
+
+        let _ = try { std.sys.Stdio.write_out(report)? } catch { std.sys.IoError { .. } => () }
+        if all_ok { 0u8 } else { 1u8 }
+    }
+}

@@ -1,0 +1,123 @@
+namespace ubgate
+
+@derive(Copy, Eq, Show)
+pub enum ProjectKind {
+    Blood,
+    Node,
+    Rust,
+    Python,
+    Unknown,
+}
+
+@derive(Eq, Show)
+pub struct CheckResult {
+    name: str,
+    ok: bool,
+    elapsed_ms: u64,
+    summary: str,
+}
+
+@derive(Eq, Show)
+pub struct HygieneFinding {
+    file: str,
+    reason: str,
+}
+
+pub fn detect_project_kind(has_blood: bool, has_package_json: bool, has_cargo: bool, has_python: bool) -> ProjectKind {
+    if has_blood { return .Blood }
+    if has_cargo { return .Rust }
+    if has_package_json { return .Node }
+    if has_python { return .Python }
+    .Unknown
+}
+
+pub fn is_test_path(path: str) -> bool {
+    path.contains(".test.")
+        || path.contains(".spec.")
+        || path.contains("_test.")
+        || path.contains("test_")
+        || path.starts_with("tests/")
+        || path.contains("/tests/")
+        || path.contains("__tests__/")
+}
+
+pub fn is_doc_or_config(path: str) -> bool {
+    path.ends_with(".md")
+        || path.ends_with(".txt")
+        || path.ends_with(".json")
+        || path.ends_with(".toml")
+        || path.ends_with(".yml")
+        || path.ends_with(".yaml")
+        || path.ends_with(".lock")
+        || path.starts_with(".")
+}
+
+pub fn scan_diff_hygiene(diff_text: str) -> Vec<HygieneFinding> {
+    let findings = Vec.new<HygieneFinding>()
+    let current_file = ""
+    let lines = diff_text.lines()
+    for line in lines {
+        if line.starts_with("+++ b/") {
+            current_file = line[6..line.len()].clone()
+        } else if line.starts_with("+") && !line.starts_with("+++") {
+            let added = line[1..line.len()].trim()
+            if !is_test_path(current_file) {
+                if added.contains("console.log(") {
+                    findings.push(HygieneFinding { file: current_file.clone(), reason: "leftover console.log()" })
+                } else if added == "debugger" || added == "debugger;" {
+                    findings.push(HygieneFinding { file: current_file.clone(), reason: "leftover debugger statement" })
+                } else if added.contains("TODO: remove") || added.contains("FIXME: remove") {
+                    findings.push(HygieneFinding { file: current_file.clone(), reason: "temporary TODO/FIXME marker" })
+                }
+            }
+        }
+    }
+    findings
+}
+
+pub fn check_test_coverage_warning(changed_files: Vec<str>) -> Option<str> {
+    let prod_count: u64 = 0
+    let test_count: u64 = 0
+    for f in changed_files {
+        if is_test_path(f) {
+            test_count = test_count + 1
+        } else if !is_doc_or_config(f) && !f.is_empty() {
+            prod_count = prod_count + 1
+        }
+    }
+    if prod_count > 0 && test_count == 0 {
+        return .Some("$prod_count code file(s) changed with 0 test files touched (verify behavioral tests exist)")
+    }
+    .None
+}
+
+test "detect_project_kind prioritizes Blood, Rust, Node, Python" {
+    assert detect_project_kind(true, true, false, false) == .Blood
+    assert detect_project_kind(false, false, true, false) == .Rust
+    assert detect_project_kind(false, true, false, false) == .Node
+    assert detect_project_kind(false, false, false, true) == .Python
+    assert detect_project_kind(false, false, false, false) == .Unknown
+}
+
+test "scan_diff_hygiene catches leftover debug statements in prod files but allows tests" {
+    let diff = "+++ b/src/app.ts\n+  console.log('debug')\n+  debugger;\n+++ b/src/app.test.ts\n+  console.log('ok in test')\n"
+    let findings = scan_diff_hygiene(diff)
+    assert findings.len() == 2
+    assert findings[0].file == "src/app.ts"
+    assert findings[1].reason == "leftover debugger statement"
+}
+
+test "check_test_coverage_warning warns when only prod files changed" {
+    let prod_only = Vec.new<str>()
+    prod_only.push("src/auth.ts")
+    assert check_test_coverage_warning(prod_only).is_some()
+
+    let with_test = Vec.new<str>()
+    with_test.push("src/auth.ts")
+    with_test.push("src/auth.test.ts")
+    assert check_test_coverage_warning(with_test).is_none()
+
+    let docs_only = Vec.new<str>()
+    docs_only.push("README.md")
+    assert check_test_coverage_warning(docs_only).is_none()
+}

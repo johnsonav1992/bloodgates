@@ -1,0 +1,5 @@
+Package {
+    name: "ubgate"
+    version: "0.1.0"
+    entry: "ubgate.main"
+}
