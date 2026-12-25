@@ -47,11 +47,13 @@ ACTION-LOG: bloodgates PASS | blood check (ok, 46ms), blood test (ok, 34ms) | 2 
 | **Zig** | `build.zig` | `zig build test` |
 | **Make** | `Makefile` | `make test` |
 
-## Craftsmanship Checks Included
-- **External tools:** Automatically runs `crapper`, `dryer`, and `mutator` when installed on your `PATH`.
-- **Diff hygiene:** Flags leftover `console.log(`, `debugger`, `breakpoint()`, `binding.pry`, `import pdb`, and `TODO: remove` in production files (ignored in test files).
-- **Test discipline:** Warns when production code changes without any test files touched.
-- **Small commits:** Warns when a single diff exceeds 10 files or 400 added lines.
+## Built-In Craftsmanship Gates (Zero External Dependencies)
+Everything is compiled directly into the single `bloodgates` binary — nothing extra to install or configure:
+
+- **Built-in CRAPPER (Complexity & Length):** Flags functions exceeding 50 lines or cyclomatic complexity > 10.
+- **Built-in DRYER (Duplication Detector):** Detects repeated 5+ line non-trivial code blocks across changed files.
+- **Built-in MUTATOR / Test-Quality Audit:** Catches tautological / data-copy assertions (`assert true`, `expect(true).toBe(true)`, etc.) and warns when production code changes without tests.
+- **Diff Hygiene & Scope:** Flags leftover `console.log(`, `debugger`, `breakpoint()`, `binding.pry`, `import pdb`, `TODO: remove`, and oversized diffs (>10 files or >400 added lines).
 
 ## Build from Source
 

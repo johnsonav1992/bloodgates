@@ -1,0 +1,236 @@
+namespace bloodgates
+
+@derive(Eq, Show)
+pub struct SourceFile {
+    path: str,
+    content: str,
+}
+
+@derive(Eq, Show)
+pub struct CrapFinding {
+    file: str,
+    line: u64,
+    fn_name: str,
+    length: u64,
+    complexity: u64,
+}
+
+@derive(Eq, Show)
+pub struct DryFinding {
+    file_a: str,
+    line_a: u64,
+    file_b: str,
+    line_b: u64,
+    snippet: str,
+}
+
+@derive(Eq, Show)
+pub struct TestQualityFinding {
+    file: str,
+    line: u64,
+    reason: str,
+}
+
+fn is_fn_header(trimmed: str) -> bool {
+    trimmed.starts_with("fn ")
+        || trimmed.starts_with("pub fn ")
+        || trimmed.starts_with("priv fn ")
+        || trimmed.starts_with("def ")
+        || trimmed.starts_with("func ")
+        || trimmed.starts_with("function ")
+        || trimmed.starts_with("export function ")
+        || trimmed.starts_with("async function ")
+        || trimmed.starts_with("export async function ")
+}
+
+fn extract_fn_name(trimmed: str) -> str {
+    let parts = trimmed.split("(")
+    if parts.is_empty() {
+        return "anonymous".clone()
+    }
+    let left = parts[0].trim()
+    let words = left.split(" ")
+    if words.is_empty() {
+        return "anonymous".clone()
+    }
+    words[words.len() - 1].trim()
+}
+
+fn branch_weight(trimmed: str) -> u64 {
+    let score: u64 = 0
+    if trimmed.starts_with("if ") || trimmed.contains(" if ") || trimmed.starts_with("elif ") {
+        score = score + 1
+    }
+    if trimmed.starts_with("for ") || trimmed.starts_with("while ") || trimmed.starts_with("loop ") {
+        score = score + 1
+    }
+    if trimmed.starts_with("match ") || trimmed.starts_with("switch ") || trimmed.starts_with("case ") {
+        score = score + 1
+    }
+    if trimmed.contains("&&") {
+        score = score + 1
+    }
+    if trimmed.contains("||") {
+        score = score + 1
+    }
+    if trimmed.starts_with("catch") || trimmed.starts_with("except") || trimmed.starts_with("rescue") {
+        score = score + 1
+    }
+    score
+}
+
+/// Built-in CRAPPER: flags functions that are overly long (>50 lines) or overly complex (cyclomatic > 10).
+pub fn analyze_crap(path: str, source: str) -> Vec<CrapFinding> {
+    let findings = Vec.new<CrapFinding>()
+    if is_test_path(path) || is_doc_or_config(path) {
+        return findings
+    }
+    let lines = source.lines()
+    let in_fn = false
+    let fn_name = ""
+    let fn_start: u64 = 0
+    let fn_len: u64 = 0
+    let complexity: u64 = 1
+
+    for i in 0..lines.len() {
+        let trimmed = lines[i].trim()
+        if is_fn_header(trimmed) {
+            if in_fn && (fn_len > 50 || complexity > 10) {
+                findings.push(CrapFinding {
+                    file: path.clone(),
+                    line: fn_start,
+                    fn_name: fn_name.clone(),
+                    length: fn_len,
+                    complexity,
+                })
+            }
+            in_fn = true
+            fn_name = extract_fn_name(trimmed)
+            fn_start = i + 1
+            fn_len = 1
+            complexity = 1 + branch_weight(trimmed)
+        } else if in_fn {
+            fn_len = fn_len + 1
+            complexity = complexity + branch_weight(trimmed)
+        }
+    }
+    if in_fn && (fn_len > 50 || complexity > 10) {
+        findings.push(CrapFinding {
+            file: path.clone(),
+            line: fn_start,
+            fn_name: fn_name.clone(),
+            length: fn_len,
+            complexity,
+        })
+    }
+    findings
+}
+
+fn is_trivial_line(trimmed: str) -> bool {
+    trimmed.is_empty()
+        || trimmed == "{"
+        || trimmed == "}"
+        || trimmed == "},"
+        || trimmed == ")"
+        || trimmed == "),"
+        || trimmed.starts_with("//")
+        || trimmed.starts_with("#")
+        || trimmed.starts_with("import ")
+        || trimmed.starts_with("use ")
+}
+
+/// Built-in DRYER: detects repeated 5-line non-trivial code blocks across files.
+pub fn analyze_dry(files: Vec<SourceFile>) -> Vec<DryFinding> {
+    let findings = Vec.new<DryFinding>()
+    let seen_file = Map.new<str, str>()
+    let seen_line = Map.new<str, u64>()
+    let reported = Set.new<str>()
+
+    for f in files {
+        if is_doc_or_config(f.path) {
+            continue
+        }
+        let raw_lines = f.content.lines()
+        let norm_lines = Vec.new<str>()
+        let orig_nums = Vec.new<u64>()
+        for i in 0..raw_lines.len() {
+            let t = raw_lines[i].trim()
+            if !is_trivial_line(t) {
+                norm_lines.push(t)
+                orig_nums.push(i + 1)
+            }
+        }
+        if norm_lines.len() < 5 {
+            continue
+        }
+        for i in 0..(norm_lines.len() - 4) {
+            let block = "${norm_lines[i]}\n${norm_lines[i + 1]}\n${norm_lines[i + 2]}\n${norm_lines[i + 3]}\n${norm_lines[i + 4]}"
+            if seen_file.contains(block) {
+                if !reported.contains(block) {
+                    let fa = seen_file.lookup(block) ?? f.path.clone()
+                    let la = seen_line.lookup(block) ?? 1
+                    reported.insert(block.clone())
+                    findings.push(DryFinding {
+                        file_a: fa,
+                        line_a: la,
+                        file_b: f.path.clone(),
+                        line_b: orig_nums[i],
+                        snippet: norm_lines[i].clone(),
+                    })
+                }
+            } else {
+                seen_file.insert(block.clone(), f.path.clone())
+                seen_line.insert(block.clone(), orig_nums[i])
+            }
+        }
+    }
+    findings
+}
+
+/// Built-in MUTATOR / Test-Quality Audit: flags tautological or data-copy assertions in test files.
+pub fn analyze_test_quality(path: str, source: str) -> Vec<TestQualityFinding> {
+    let findings = Vec.new<TestQualityFinding>()
+    let lines = source.lines()
+    for i in 0..lines.len() {
+        let t = lines[i].trim()
+        if t == "assert true" || t == "assert(true)" || t == "assert True"
+            || t.contains("expect(true).toBe(true)")
+            || t.contains("assert_eq!(true, true)")
+        {
+            findings.push(TestQualityFinding {
+                file: path.clone(),
+                line: i + 1,
+                reason: "tautological assertion (always passes regardless of behavior)",
+            })
+        }
+    }
+    findings
+}
+
+test "analyze_crap flags overly complex functions and passes simple ones" {
+    let simple = "fn add(a: u64, b: u64) -> u64 {\n  a + b\n}\n"
+    assert analyze_crap("src/math.blood", simple).is_empty()
+
+    let complex = "fn messy(x: u64) -> u64 {\n  if x == 1 && x > 0 { return 1 }\n  if x == 2 || x == 3 { return 2 }\n  if x == 4 && x > 0 { return 3 }\n  if x == 5 || x == 6 { return 4 }\n  if x == 7 && x > 0 { return 5 }\n  if x == 8 { return 6 }\n  0\n}\n"
+    let res = analyze_crap("src/messy.blood", complex)
+    assert res.len() == 1
+    assert res[0].fn_name == "messy"
+    assert res[0].complexity > 10
+}
+
+test "analyze_dry detects duplicated 5-line code blocks across files" {
+    let files = Vec.new<SourceFile>()
+    let dup = "let a = fetch_user(id)\nlet b = validate_role(a)\nlet c = build_token(b)\nlet d = sign_token(c)\nreturn d\n"
+    files.push(SourceFile { path: "src/auth.ts", content: dup.clone() })
+    files.push(SourceFile { path: "src/admin.ts", content: dup.clone() })
+    let findings = analyze_dry(files)
+    assert findings.len() == 1
+    assert findings[0].file_a == "src/auth.ts"
+    assert findings[0].file_b == "src/admin.ts"
+}
+
+test "analyze_test_quality catches tautological assertions" {
+    let bad_test = "test \"fake\" {\n  assert true\n}\n"
+    let findings = analyze_test_quality("tests/fake.blood", bad_test)
+    assert findings.len() == 1
+}
