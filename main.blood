@@ -15,13 +15,26 @@ fn log_audit_step(quiet: bool, use_color: bool, do_mutate: bool) needs { std.sys
     std.sys.Stdio.eprintln("${cyan}[AUDIT]${reset} git diff, CRAP complexity, DRY blocks, test quality$suffix")
 }
 
+fn validate_cli(opts: CliOpts) -> Option<u8> needs { std.sys.Fs, std.sys.Stdio } {
+    if opts.error is .Some(err_msg) {
+        std.sys.Stdio.eprintln("bloodgates: $err_msg")
+        return .Some(2u8)
+    }
+    if opts.show_help {
+        let _ = try { std.sys.Stdio.write_out(help_text())? } catch { std.sys.IoError { .. } => () }
+        return .Some(0u8)
+    }
+    if !file_exists(opts.dir, ".") {
+        std.sys.Stdio.eprintln("bloodgates: directory not found: ${opts.dir}")
+        return .Some(2u8)
+    }
+    .None
+}
+
 pub fn main() -> u8 {
     provide { std.sys.Host } {
         let opts = parse_cli_args(std.os.args(), std.sys.Env.var("NO_COLOR").is_some())
-        if opts.show_help {
-            let _ = try { std.sys.Stdio.write_out(help_text())? } catch { std.sys.IoError { .. } => () }
-            return 0u8
-        }
+        if validate_cli(opts) is .Some(code) { return code }
         let use_color = !opts.no_color && !opts.json_mode
         let kind = detect_project_kind(detect_markers(opts.dir))
         if !opts.json_mode { print_ascii_banner(use_color) }

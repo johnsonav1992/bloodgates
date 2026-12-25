@@ -10,16 +10,23 @@ pub struct DryFinding {
 }
 
 fn is_trivial_line(trimmed: str) -> bool {
-    trimmed.is_empty()
-        || trimmed == "{"
-        || trimmed == "}"
-        || trimmed == "},"
-        || trimmed == ")"
-        || trimmed == "),"
-        || trimmed.starts_with("//")
-        || trimmed.starts_with("#")
-        || trimmed.starts_with("import ")
-        || trimmed.starts_with("use ")
+    let exact = Vec.new<str>()
+    exact.push("")
+    exact.push("{")
+    exact.push("}")
+    exact.push("},")
+    exact.push(")")
+    exact.push("),")
+    for e in exact { if trimmed == e { return true } }
+    let pref = Vec.new<str>()
+    pref.push("//")
+    pref.push("#")
+    pref.push("import ")
+    pref.push("from ")
+    pref.push("use ")
+    pref.push("using ")
+    for p in pref { if trimmed.starts_with(p) { return true } }
+    false
 }
 
 /// Built-in DRYER: detects repeated 5-line non-trivial code blocks across files.
@@ -30,7 +37,7 @@ pub fn analyze_dry(files: Vec<SourceFile>) -> Vec<DryFinding> {
     let reported = Set.new<str>()
 
     for f in files {
-        if is_doc_or_config(f.path) { continue }
+        if is_doc_or_config(f.path) || is_test_path(f.path) { continue }
         let raw_lines = f.content.lines()
         let norm_lines = Vec.new<str>()
         let orig_nums = Vec.new<u64>()
@@ -57,9 +64,9 @@ pub fn analyze_dry(files: Vec<SourceFile>) -> Vec<DryFinding> {
                         line_b: orig_nums[i],
                         snippet: norm_lines[i].clone(),
                     })
-                    i = i + 5
-                    continue
                 }
+                i = i + 5
+                continue
             } else {
                 seen_file.insert(block.clone(), f.path.clone())
                 seen_line.insert(block.clone(), orig_nums[i])

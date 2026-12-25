@@ -9,19 +9,25 @@ pub struct CliOpts {
     no_mutate: bool = false,
     timeout_secs: u64 = 120,
     show_help: bool = false,
+    error: Option<str> = .None,
 }
 
 pub fn help_text() -> str {
-    "bloodgates - One-shot software craftsmanship gate for humans & coding agents\n\nUSAGE:\n  bloodgates [--dir PATH] [--all] [--no-mutate] [--json] [--strict] [--timeout SECS] [--no-color] [-h|--help]\n\nFLAGS:\n  --dir PATH       Run gate in a specific repository (default: current directory)\n  --all            Audit all tracked files (auto-enabled when working tree is clean)\n  --no-mutate      Skip live mutation testing (static checks only)\n  --json           Output machine-readable JSON (ideal for agents & CI)\n  --strict         Exit 1 if any advisory warnings are reported\n  --timeout SECS   Per-step timeout in seconds (default: 120, 0 = none)\n  --no-color       Disable ANSI color codes\n  -h, --help       Show this help message\n\nAUTO-DETECTED LANGUAGES (13):\n  Blood, Rust, Go, Node/JS/TS (bun/pnpm/yarn/npm), Python, Ruby,\n  Java/Kotlin (Maven/Gradle), C#/.NET, Swift, Elixir, Zig, and Make.\n\nEXIT CODES:\n  0 = passed   |   1 = failed (or warnings with --strict)\n"
+    "bloodgates - One-shot software craftsmanship gate for humans & coding agents\n\nUSAGE:\n  bloodgates [--dir PATH] [--all] [--no-mutate] [--json] [--strict] [--timeout SECS] [--no-color] [-h|--help]\n\nFLAGS:\n  --dir PATH       Run gate in a specific repository (default: current directory)\n  --all            Audit all tracked files (auto-enabled when working tree is clean)\n  --no-mutate      Skip live mutation testing (static checks only)\n  --json           Output machine-readable JSON (ideal for agents & CI)\n  --strict         Exit 1 if any advisory warnings are reported\n  --timeout SECS   Per-step timeout in seconds (default: 120, max: 86400, 0 = none)\n  --no-color       Disable ANSI color codes\n  -h, --help       Show this help message\n\nAUTO-DETECTED LANGUAGES (13):\n  Blood, Rust, Go, Node/JS/TS (bun/pnpm/yarn/npm), Python, Ruby,\n  Java/Kotlin (Maven/Gradle), C#/.NET, Swift, Elixir, Zig, and Make.\n\nEXIT CODES:\n  0 = passed   |   1 = gate failed   |   2 = invalid CLI arguments or path\n"
 }
 
-fn parse_timeout_arg(val: str) -> u64 {
-    try {
-        std.num.parse_u64(val)?
+fn parse_timeout_arg(val: str) -> Option<u64> {
+    let parsed: Option<u64> = try {
+        .Some(std.num.parse_u64(val)?)
     } catch {
-        std.Malformed { .. } => 120,
-        std.Overflow { .. } => 120,
+        std.Malformed { .. } => .None,
+        std.Overflow { .. } => .None,
     }
+    if parsed is .Some(n) {
+        let clamped = if n > 86400 { 86400 } else { n }
+        return .Some(clamped)
+    }
+    .None
 }
 
 fn apply_flag(mut opts: CliOpts, flag: str) {
@@ -32,21 +38,24 @@ fn apply_flag(mut opts: CliOpts, flag: str) {
         "--all" => opts.scan_all = true,
         "--no-mutate" => opts.no_mutate = true,
         "-h" | "--help" => opts.show_help = true,
-        _ => {},
+        _ => opts.error = .Some("unknown flag '$flag' (run with --help)"),
     }
 }
 
 pub fn parse_cli_args(args: Vec<str>, env_no_color: bool) -> CliOpts {
     let opts = CliOpts { no_color: env_no_color }
     let i: u64 = 0
-    while i < args.len() {
+    while i < args.len() && opts.error.is_none() {
         let a = args[i]
-        if a == "--dir" && i + 1 < args.len() {
-            opts.dir = args[i + 1].clone()
-            i = i + 2
-        } else if a == "--timeout" && i + 1 < args.len() {
-            opts.timeout_secs = parse_timeout_arg(args[i + 1])
-            i = i + 2
+        if a == "--dir" {
+            if i + 1 < args.len() { opts.dir = args[i + 1].clone(); i = i + 2 }
+            else { opts.error = .Some("--dir requires a path") }
+        } else if a == "--timeout" {
+            if i + 1 < args.len() {
+                if parse_timeout_arg(args[i + 1]) is .Some(n) { opts.timeout_secs = n }
+                else { opts.error = .Some("invalid --timeout value '${args[i + 1]}'") }
+                i = i + 2
+            } else { opts.error = .Some("--timeout requires seconds") }
         } else {
             apply_flag(mut opts, a)
             i = i + 1
@@ -55,7 +64,7 @@ pub fn parse_cli_args(args: Vec<str>, env_no_color: bool) -> CliOpts {
     opts
 }
 
-test "parse_cli_args parses flags, no-mutate, timeout, and respects env_no_color" {
+test "parse_cli_args parses flags, no-mutate, timeout, and rejects invalid input" {
     let args = Vec.new<str>()
     args.push("--dir")
     args.push("/tmp/repo")
@@ -63,12 +72,22 @@ test "parse_cli_args parses flags, no-mutate, timeout, and respects env_no_color
     args.push("--strict")
     args.push("--no-mutate")
     args.push("--timeout")
-    args.push("45")
+    args.push("999999")
     let opts = parse_cli_args(args, true)
+    assert opts.error.is_none()
     assert opts.dir == "/tmp/repo"
     assert opts.json_mode
     assert opts.strict
     assert opts.no_mutate
     assert opts.no_color
-    assert opts.timeout_secs == 45
+    assert opts.timeout_secs == 86400
+
+    let bad = Vec.new<str>()
+    bad.push("--unknown-flag")
+    assert parse_cli_args(bad, false).error.is_some()
+
+    let bad_t = Vec.new<str>()
+    bad_t.push("--timeout")
+    bad_t.push("abc")
+    assert parse_cli_args(bad_t, false).error.is_some()
 }

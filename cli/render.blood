@@ -18,7 +18,7 @@ pub fn print_ascii_banner(use_color: bool) needs { std.sys.Stdio } {
     std.sys.Stdio.eprintln("    ${red}/ \\    | _ )| |  / _ \\ / _ \\|   \\ / __| /_\\_   _| __/ __|${reset}")
     std.sys.Stdio.eprintln("   ${red}/ ' \\   | _ \\| |_| (_) | (_) | |) | (_ |/ _ \\| | | _|\\__ \\${reset}")
     std.sys.Stdio.eprintln("  ${red}|     |  |___/|____\\___/ \\___/|___/ \\___/_/ \\_\\_| |___|___/${reset}")
-    std.sys.Stdio.eprintln("   ${red}\\___/${reset}   ${red}Written in Blood${reset}  ${dim}|  tests | crap | dry | diff${reset}")
+    std.sys.Stdio.eprintln("   ${red}\\___/${reset}   ${red}Written in Blood${reset}  ${dim}|  tests | crap | dry | mutate${reset}")
     std.sys.Stdio.eprintln("")
 }
 
@@ -33,15 +33,27 @@ pub fn format_action_log(all_ok: bool, checks: Vec<CheckResult>, stats: DiffStat
     "ACTION-LOG: bloodgates $verdict | $checks_str | ${stats.files} file(s) +${stats.added}/-${stats.removed} | $warn_count warning(s)"
 }
 
+fn push_ctrl_escape(mut b: std.bytes.Bytes, c: u8) {
+    if c == 8u8 { b.push_str("\\b"); return }
+    if c == 9u8 { b.push_str("\\t"); return }
+    if c == 10u8 { b.push_str("\\n"); return }
+    if c == 12u8 { b.push_str("\\f"); return }
+    if c == 13u8 { b.push_str("\\r"); return }
+    let hex = "0123456789abcdef"
+    let hi = (c / 16u8).to_u64()
+    let lo = (c % 16u8).to_u64()
+    b.push_str("\\u00")
+    b.push_byte(hex.byte(hi))
+    b.push_byte(hex.byte(lo))
+}
+
 fn json_escape(s: str) -> str {
     let b = std.bytes.Bytes.new()
     for i in 0..s.len() {
         let c = s.byte(i)
         if c == 34u8 { b.push_str("\\\"") }
         else if c == 92u8 { b.push_str("\\\\") }
-        else if c == 10u8 { b.push_str("\\n") }
-        else if c == 13u8 { b.push_str("\\r") }
-        else if c == 9u8 { b.push_str("\\t") }
+        else if c < 32u8 { push_ctrl_escape(mut b, c) }
         else { b.push_byte(c) }
     }
     try { b.to_str()? } catch { std.Malformed { .. } => "" }
@@ -98,9 +110,9 @@ pub fn render_human_report(d: ReportData, use_color: bool) -> str {
     report
 }
 
-test "format_json_report emits valid structured JSON and escapes special chars" {
+test "format_json_report emits valid RFC 8259 JSON and escapes control chars" {
     let checks = Vec.new<CheckResult>()
-    checks.push(CheckResult { name: "go test", ok: false, elapsed_ms: 120, summary: "err \"quoted\"\nline2" })
+    checks.push(CheckResult { name: "go test", ok: false, elapsed_ms: 120, summary: "\u{1b}[31merr \"quoted\"\nline2" })
     let warnings = Vec.new<str>()
     warnings.push("warn \"x\"")
     let data = ReportData {
@@ -114,7 +126,7 @@ test "format_json_report emits valid structured JSON and escapes special chars" 
     let js = format_json_report(data)
     assert js.contains("\"ok\":false")
     assert js.contains("\"project\":\"Go\"")
-    assert js.contains("err \\\"quoted\\\"\\nline2")
+    assert js.contains("\\u001b[31merr \\\"quoted\\\"\\nline2")
     assert js.contains("warn \\\"x\\\"")
 }
 

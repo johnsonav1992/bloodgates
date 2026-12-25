@@ -39,7 +39,7 @@ pub fn is_test_path(path: str) -> bool {
     parts.push(".spec.")
     parts.push("_test.")
     parts.push("_spec.")
-    parts.push("test_")
+    parts.push("/test_")
     parts.push("/tests/")
     parts.push("__tests__/")
     parts.push("/spec/")
@@ -49,7 +49,7 @@ pub fn is_test_path(path: str) -> bool {
     exts.push("Tests.cs")
     exts.push("Test.cs")
     if ends_with_any(path, exts) { return true }
-    path.starts_with("tests/") || path.starts_with("spec/")
+    path.starts_with("tests/") || path.starts_with("spec/") || path.starts_with("test_")
 }
 
 pub fn is_doc_or_config(path: str) -> bool {
@@ -167,16 +167,31 @@ pub fn collect_git_diff(dir: str) -> str needs { std.sys.Process } {
     if !is_git_repo(dir) { return "" }
     if git_has_head(dir) {
         let a = Vec.new<str>()
+        a.push("-c")
+        a.push("core.quotePath=false")
         a.push("diff")
         a.push("HEAD")
+        a.push("--relative")
+        a.push("--")
+        a.push(".")
         return git_output(move a, dir)
     }
     let staged = Vec.new<str>()
+    staged.push("-c")
+    staged.push("core.quotePath=false")
     staged.push("diff")
     staged.push("--cached")
+    staged.push("--relative")
+    staged.push("--")
+    staged.push(".")
     let out = git_output(move staged, dir)
     let unstaged = Vec.new<str>()
+    unstaged.push("-c")
+    unstaged.push("core.quotePath=false")
     unstaged.push("diff")
+    unstaged.push("--relative")
+    unstaged.push("--")
+    unstaged.push(".")
     let u = git_output(move unstaged, dir)
     if !u.is_empty() {
         out.push("\n")
@@ -185,16 +200,29 @@ pub fn collect_git_diff(dir: str) -> str needs { std.sys.Process } {
     out
 }
 
+fn push_git_name_args(mut a: Vec<str>, ref_flag: str) {
+    a.push("-c")
+    a.push("core.quotePath=false")
+    a.push("diff")
+    a.push(ref_flag.clone())
+    a.push("--relative")
+    a.push("--diff-filter=ACMR")
+    a.push("--name-only")
+    a.push("--")
+    a.push(".")
+}
+
 pub fn collect_changed_files(dir: str) -> Vec<str> needs { std.sys.Process } {
     let seen = Set.new<str>()
     let out = Vec.new<str>()
     if !is_git_repo(dir) { return out }
     let a1 = Vec.new<str>()
-    a1.push("diff")
-    if git_has_head(dir) { a1.push("HEAD") } else { a1.push("--cached") }
-    a1.push("--name-only")
+    let ref_flag = if git_has_head(dir) { "HEAD".clone() } else { "--cached".clone() }
+    push_git_name_args(mut a1, ref_flag)
     append_unique_lines(git_output(move a1, dir), mut seen, mut out)
     let a2 = Vec.new<str>()
+    a2.push("-c")
+    a2.push("core.quotePath=false")
     a2.push("ls-files")
     a2.push("--others")
     a2.push("--exclude-standard")
@@ -206,6 +234,8 @@ pub fn collect_all_tracked_files(dir: str) -> Vec<str> needs { std.sys.Process }
     let out = Vec.new<str>()
     if !is_git_repo(dir) { return out }
     let a = Vec.new<str>()
+    a.push("-c")
+    a.push("core.quotePath=false")
     a.push("ls-files")
     for line in git_output(move a, dir).lines() {
         let t = line.trim()
@@ -282,6 +312,14 @@ pub fn run_craft_audit(
     if check_test_coverage_warning(changed_files) is .Some(w) { warnings.push("[tests] $w") }
     if check_commit_scope_warning(stats) is .Some(w) { warnings.push("[scope] $w") }
     warnings
+}
+
+test "is_test_path does not misclassify prod files containing test_ mid-word" {
+    assert is_test_path("test_auth.py")
+    assert is_test_path("pkg/test_auth.py")
+    assert is_test_path("AuthTests.cs")
+    assert !is_test_path("src/latest_orders.py")
+    assert !is_test_path("src/attest_token.ts")
 }
 
 test "scan_diff_hygiene ignores docs and test files" {

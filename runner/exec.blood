@@ -107,7 +107,9 @@ pub fn git_output(move args: Vec<str>, cwd: str) -> str needs { std.sys.Process 
 pub fn tool_available(tool: str) -> bool needs { std.sys.Process } {
     let args = Vec.new<str>()
     args.push("-c")
-    args.push("command -v $tool >/dev/null 2>&1")
+    args.push("command -v \"$1\" >/dev/null 2>&1")
+    args.push("_")
+    args.push(tool.clone())
     if run_captured("/bin/sh", move args, "", 2000000000) is .Some(res) {
         return res.status == std.sys.Exit.Code(0)
     }
