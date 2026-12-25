@@ -1,6 +1,6 @@
 # bloodgates
 
-A fast, zero-config software craftsmanship gate built in [Blood](https://github.com/anomalyco/blood) — designed to be effortless for **both humans and coding agents**.
+A fast, zero-config software craftsmanship gate written in [Blood](https://github.com/anomalyco/blood) — designed to be effortless for **both humans and coding agents**.
 
 Run one command before you commit or ship. `bloodgates` auto-detects your language, runs your checks and tests, audits your `git diff` for debug leftovers and commit scope, and emits a compact `ACTION-LOG:` line (or `--json` for agents and CI).
 
