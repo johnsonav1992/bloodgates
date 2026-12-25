@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="200" viewBox="0 0 800 200" fill="none" role="img" aria-label="BLOODGATES - Written in Blood">
+  <!-- Clean dark canvas with subtle hairline border -->
+  <rect x="0.75" y="0.75" width="798.5" height="198.5" rx="14" fill="#0B0D11" stroke="#222631" stroke-width="1.5"/>
+
+  <!-- Subtle architectural grid rule -->
+  <line x1="168" y1="54" x2="168" y2="146" stroke="#222631" stroke-width="1.5"/>
+
+  <!-- Flat geometric mark: sharp crimson blood drop with negative-space gate pillars -->
+  <g transform="translate(64, 46)">
+    <!-- Outer flat crimson teardrop -->
+    <path d="M40 2 L71 58 C78 72 74 92 60 101 C48 109 32 109 20 101 C6 92 2 72 9 58 Z" fill="#DC2626"/>
+    <!-- Negative-space gate arch + split pillar inside the drop -->
+    <path d="M29 106 L29 67 C29 61 34 56 40 56 C46 56 51 61 51 67 L51 106 Z" fill="#0B0D11"/>
+    <rect x="38.5" y="56" width="3" height="50" fill="#DC2626"/>
+  </g>
+
+  <!-- Crisp Swiss geometric typography (no cheesy gradients) -->
+  <text x="198" y="106" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="48" font-weight="800" letter-spacing="4" fill="#F8FAFC">BLOOD<tspan fill="#DC2626">GATES</tspan></text>
+
+  <!-- Clean monospace tagline -->
+  <text x="200" y="136" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="600" letter-spacing="2.2" fill="#94A3B8">WRITTEN IN <tspan fill="#EF4444">BLOOD</tspan>  ·  TESTS · CRAP · DRY · MUTATION</text>
+</svg>
