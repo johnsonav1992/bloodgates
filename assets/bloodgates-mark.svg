@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="900" height="260" viewBox="0 0 900 260" fill="none" role="img" aria-label="BLOODGATES - Written in Blood">
   <rect width="900" height="260" rx="10" fill="#09090B"/>
 
-  <!-- Iconic solid crimson teardrop -->
-  <path d="M88 44 C88 44 44 104 44 136 C44 161 63.7 180 88 180 C112.3 180 132 161 132 136 C132 104 88 44 88 44 Z" fill="#E5223B"/>
+  <!-- Iconic solid crimson teardrop aligned to span both BLOODGATES + subtitle -->
+  <path d="M88 70 C88 70 44 130 44 162 C44 187 63.7 206 88 206 C112.3 206 132 187 132 162 C132 130 88 70 88 70 Z" fill="#E5223B"/>
 
   <!-- Condensed ultra-bold BLOODGATES wordmark -->
   <text x="158" y="166" font-family="'Impact', 'Arial Narrow', 'Helvetica Neue Condensed Bold', 'Helvetica Neue', sans-serif" font-size="112" font-weight="900" letter-spacing="3" fill="#E5223B">BLOODGATES</text>
