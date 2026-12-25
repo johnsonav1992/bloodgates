@@ -12,7 +12,7 @@ pub fn main() -> u8 {
         let use_color = !opts.no_color && !opts.json_mode
         let kind = detect_project_kind(detect_markers(opts.dir))
         if !opts.json_mode {
-            print_ascii_banner(project_label(kind), use_color)
+            print_ascii_banner(use_color)
         }
 
         let checks = run_language_checks(kind, opts.dir, opts.json_mode, use_color, opts.timeout_secs)

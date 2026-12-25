@@ -1,6 +1,6 @@
 namespace bloodgates
 
-pub fn print_ascii_banner(proj: str, use_color: bool) needs { std.sys.Stdio } {
+pub fn print_ascii_banner(use_color: bool) needs { std.sys.Stdio } {
     let red = if use_color { "\u{1b}[1;31m" } else { "" }
     let dim = if use_color { "\u{1b}[2m" } else { "" }
     let reset = if use_color { "\u{1b}[0m" } else { "" }
@@ -9,7 +9,7 @@ pub fn print_ascii_banner(proj: str, use_color: bool) needs { std.sys.Stdio } {
     std.sys.Stdio.eprintln("    ${red}/ \\    | _ )| |  / _ \\ / _ \\|   \\ / __| /_\\_   _| __/ __|${reset}")
     std.sys.Stdio.eprintln("   ${red}/ ' \\   | _ \\| |_| (_) | (_) | |) | (_ |/ _ \\| | | _|\\__ \\${reset}")
     std.sys.Stdio.eprintln("  ${red}|     |  |___/|____\\___/ \\___/|___/ \\___/_/ \\_\\_| |___|___/${reset}")
-    std.sys.Stdio.eprintln("   ${red}\\___/${reset}   ${dim}[$proj]  craftsmanship gate: tests | crap | dry | diff${reset}")
+    std.sys.Stdio.eprintln("   ${red}\\___/${reset}   ${dim}Written in Blood  |  tests | crap | dry | diff${reset}")
     std.sys.Stdio.eprintln("")
 }
 
