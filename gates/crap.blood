@@ -10,17 +10,29 @@ pub struct CrapFinding {
 }
 
 fn is_fn_header(trimmed: str) -> bool {
-    trimmed.starts_with("fn ")
+    if trimmed.starts_with("fn ")
         || trimmed.starts_with("pub fn ")
         || trimmed.starts_with("priv fn ")
         || trimmed.starts_with("def ")
         || trimmed.starts_with("defp ")
         || trimmed.starts_with("async def ")
         || trimmed.starts_with("func ")
+        || trimmed.starts_with("fun ")
+        || trimmed.starts_with("suspend fun ")
         || trimmed.starts_with("function ")
         || trimmed.starts_with("export function ")
         || trimmed.starts_with("async function ")
         || trimmed.starts_with("export async function ")
+    {
+        return true
+    }
+    if (trimmed.starts_with("public ") || trimmed.starts_with("private ") || trimmed.starts_with("protected ") || trimmed.starts_with("internal "))
+        && trimmed.contains("(")
+        && !trimmed.ends_with(";")
+    {
+        return true
+    }
+    false
 }
 
 fn extract_fn_name(trimmed: str) -> str {
@@ -98,4 +110,14 @@ test "analyze_crap flags overly complex functions and passes simple ones" {
 test "analyze_crap stops counting function body at test blocks" {
     let src = "fn tiny() -> u64 {\n  42\n}\ntest \"lots of branches in test\" {\n  if true && true { assert 1 == 1 }\n  if true || false { assert 2 == 2 }\n  if true && true { assert 3 == 3 }\n  if true || false { assert 4 == 4 }\n  if true && true { assert 5 == 5 }\n  if true || false { assert 6 == 6 }\n}\n"
     assert analyze_crap("src/tiny.blood", src).is_empty()
+}
+
+test "analyze_crap ignores comments and recognizes Kotlin and Java methods" {
+    let commented = "fn clean() -> u64 {\n  // if a && b || c\n  // if d && e || f\n  // if g && h || i\n  // if j && k || l\n  1\n}\n"
+    assert analyze_crap("src/clean.blood", commented).is_empty()
+
+    let kt = "fun complexKt(x: Int): Int {\n  if (x == 1 && x > 0) return 1\n  if (x == 2 || x == 3) return 2\n  if (x == 4 && x > 0) return 3\n  if (x == 5 || x == 6) return 4\n  if (x == 7 && x > 0) return 5\n  if (x == 8) return 6\n  return 0\n}\n"
+    let kt_res = analyze_crap("src/App.kt", kt)
+    assert kt_res.len() == 1
+    assert kt_res[0].fn_name == "complexKt"
 }

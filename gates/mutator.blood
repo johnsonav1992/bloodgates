@@ -32,8 +32,9 @@ pub fn analyze_test_quality(path: str, source: str) -> Vec<TestQualityFinding> {
     findings
 }
 
-test "analyze_test_quality catches tautological assertions" {
-    let bad_test = "test \"fake\" {\n  assert true\n}\n"
+test "analyze_test_quality catches tautological assertions and ignores comments" {
+    let bad_test = "test \"fake\" {\n  // assert true\n  assert true\n}\n"
     let findings = analyze_test_quality("tests/fake.blood", bad_test)
     assert findings.len() == 1
+    assert findings[0].line == 3
 }

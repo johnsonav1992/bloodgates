@@ -143,3 +143,25 @@ test "detect_node_pm picks bun, pnpm, yarn, or npm by priority" {
     assert detect_node_pm(false, false, true) == .Yarn
     assert detect_node_pm(false, false, false) == .Npm
 }
+
+test "detect_markers inspects a real TempDir filesystem" {
+    provide { std.sys.Host } {
+        let ok = try {
+            let tmp = std.r#test.TempDir.with_prefix("bloodgates-detect-")?
+            let dir_path = tmp.path()
+            let p = std.path.join(dir_path, "go.mod")
+            let wrote = try {
+                std.sys.write_text(p, "module example.com/demo\n")?
+                true
+            } catch {
+                std.sys.IoError { .. } => false,
+            }
+            let is_go = wrote && detect_project_kind(detect_markers(dir_path)) == .Go
+            std.r#test.TempDir.close(move tmp)?
+            is_go
+        } catch {
+            std.sys.IoError { .. } => false,
+        }
+        assert ok
+    }
+}

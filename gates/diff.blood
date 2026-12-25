@@ -190,7 +190,7 @@ pub fn collect_changed_files(dir: str) -> Vec<str> needs { std.sys.Process } {
     out
 }
 
-pub fn run_craft_audit(dir: str, changed_files: Vec<str>, diff_text: str, stats: DiffStats) -> Vec<str> needs { std.sys.Fs } {
+pub fn run_craft_audit(dir: str, changed_files: Vec<str>, diff_text: str, stats: DiffStats, mut checks: Vec<CheckResult>) -> Vec<str> needs { std.sys.Fs } {
     let warnings = Vec.new<str>()
     for f in scan_diff_hygiene(diff_text) {
         warnings.push("[hygiene] ${f.file}: ${f.reason}")
@@ -201,17 +201,29 @@ pub fn run_craft_audit(dir: str, changed_files: Vec<str>, diff_text: str, stats:
             loaded.push(SourceFile { path: rel.clone(), content })
         }
     }
+    let crap_n: u64 = 0
+    let mut_n: u64 = 0
     for sf in loaded {
         for cf in analyze_crap(sf.path, sf.content) {
+            crap_n = crap_n + 1
             warnings.push("[crapper] ${cf.file}:${cf.line} fn `${cf.fn_name}` (len=${cf.length}, complexity=${cf.complexity})")
         }
         for tf in analyze_test_quality(sf.path, sf.content) {
+            mut_n = mut_n + 1
             warnings.push("[mutator] ${tf.file}:${tf.line}: ${tf.reason}")
         }
     }
-    for df in analyze_dry(loaded) {
+    let dry_list = analyze_dry(loaded)
+    for df in dry_list {
         warnings.push("[dryer] duplicate block: ${df.file_a}:${df.line_a} == ${df.file_b}:${df.line_b}")
     }
+    let crap_sum = if crap_n == 0 { "ok".clone() } else { "$crap_n complexity warning(s)" }
+    let dry_sum = if dry_list.is_empty() { "ok".clone() } else { "${dry_list.len()} duplicate block(s)" }
+    let mut_sum = if mut_n == 0 { "ok".clone() } else { "$mut_n weak assertion(s)" }
+    checks.push(CheckResult { name: "crapper", ok: true, elapsed_ms: 0, summary: crap_sum })
+    checks.push(CheckResult { name: "dryer", ok: true, elapsed_ms: 0, summary: dry_sum })
+    checks.push(CheckResult { name: "mutator", ok: true, elapsed_ms: 0, summary: mut_sum })
+
     if check_test_coverage_warning(changed_files) is .Some(w) { warnings.push("[tests] $w") }
     if check_commit_scope_warning(stats) is .Some(w) { warnings.push("[scope] $w") }
     warnings
