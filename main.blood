@@ -6,14 +6,15 @@ fn help_text() -> str {
 
 fn run_step(name: str, program: str, move args: Vec<str>, cwd: str, quiet: bool) -> CheckResult needs { std.sys.Process, std.sys.Stdio } {
     if !quiet {
-        std.sys.Stdio.eprintln("bloodgates: running $name...")
+        std.sys.Stdio.eprintln("==> bloodgates: running $name")
     }
+    let stream_mode = if quiet { std.sys.Stream.Capture } else { std.sys.Stream.Inherit }
     let cmd = std.sys.Command {
         program: program.clone(),
         args,
         cwd: cwd.clone(),
-        stdout: .Capture,
-        stderr: .Capture,
+        stdout: stream_mode.clone(),
+        stderr: stream_mode,
         timeout_ns: 120000000000,
     }
     let res_opt: Option<std.sys.Output> = try {
