@@ -1,6 +1,6 @@
 # bloodgates
 
-![BLOODGATES — Written in Blood](assets/bloodgates-banner.svg)
+![BLOODGATES — Written in Blood](assets/bloodgates-banner.svg?v=2)
 
 A fast, zero-config software craftsmanship gate **written in [Blood](https://github.com/anomalyco/blood)** — inspired by Uncle Bob's Clean Code principles and [`unclebob/ub-mode`](https://github.com/unclebob/ub-mode), designed to be effortless for **both humans and coding agents**.
 
