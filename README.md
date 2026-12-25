@@ -15,8 +15,8 @@ bloodgates
 # Force a full-repo audit even when you have uncommitted changes
 bloodgates --all
 
-# Run live mutation testing (mutates operators, re-runs tests, restores files)
-bloodgates --mutate
+# Skip live mutation testing (fast static checks only)
+bloodgates --no-mutate
 
 # Run in another repo
 bloodgates --dir ~/path/to/repo
@@ -85,7 +85,7 @@ Everything is compiled directly into the single `bloodgates` binary — nothing 
 
 - **CRAPPER (`gates/crap.blood`):** Flags functions exceeding 50 lines or cyclomatic complexity > 10 across Blood, Rust, Go, JS/TS, Python, Ruby, Elixir, Kotlin, Java, C#, and Swift (ignores comments and `test` blocks).
 - **DRYER (`gates/dry.blood`):** Detects non-overlapping repeated 5+ line code blocks across changed files.
-- **MUTATOR (`gates/mutator.blood`):** Runs a fast static test-quality check by default (flagging tautological / data-copy assertions like `assert true` or `expect(true).toBe(true)`), and supports **`--mutate`** for live mutation testing (mutating operators, re-running tests, restoring files, and failing on surviving mutants).
+- **MUTATOR (`gates/mutator.blood`):** Runs **real live mutation testing by default** whenever baseline tests pass — mutating comparison/boolean operators (`==`, `!=`, `>=`, `<=`, `&&`, `||`), re-running tests, restoring original files immediately, and failing on surviving mutants — plus a static check for tautological assertions (`assert true`, `expect(true).toBe(true)`). Pass `--no-mutate` to skip live mutations.
 - **Diff Hygiene & Scope (`gates/diff.blood`):** Audits staged, unstaged, and untracked changes for leftover debug statements (`console.log(`, `debugger`, `breakpoint()`, `binding.pry`, `import pdb`, `TODO: remove`) and oversized diffs (>10 files or >400 added lines).
 
 ## Contributing

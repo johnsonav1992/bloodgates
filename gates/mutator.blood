@@ -49,16 +49,35 @@ pub fn analyze_test_quality(path: str, source: str) -> Vec<TestQualityFinding> {
     findings
 }
 
+fn flip_operator(line: str) -> Option<str> {
+    let froms = Vec.new<str>()
+    let tos = Vec.new<str>()
+    froms.push(" == ")
+    tos.push(" != ")
+    froms.push(" != ")
+    tos.push(" == ")
+    froms.push(" >= ")
+    tos.push(" < ")
+    froms.push(" <= ")
+    tos.push(" > ")
+    froms.push(" && ")
+    tos.push(" || ")
+    froms.push(" || ")
+    tos.push(" && ")
+    for i in 0..froms.len() {
+        if line.contains(froms[i]) {
+            return .Some(line.replace(froms[i], tos[i]))
+        }
+    }
+    .None
+}
+
 pub fn mutate_line(line: str) -> Option<str> {
     let t = line.trim()
     if t.is_empty() || t.starts_with("//") || t.starts_with("#") || t.starts_with("assert") {
         return .None
     }
-    if line.contains(" == ") { return .Some(line.replace(" == ", " != ")) }
-    if line.contains(" != ") { return .Some(line.replace(" != ", " == ")) }
-    if line.contains(" >= ") { return .Some(line.replace(" >= ", " < ")) }
-    if line.contains(" <= ") { return .Some(line.replace(" <= ", " > ")) }
-    .None
+    flip_operator(line)
 }
 
 pub fn find_mutation_spots(path: str, source: str, max_spots: u64) -> Vec<MutationSpot> {

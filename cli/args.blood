@@ -6,13 +6,13 @@ pub struct CliOpts {
     no_color: bool = false,
     strict: bool = false,
     scan_all: bool = false,
-    mutate: bool = false,
+    no_mutate: bool = false,
     timeout_secs: u64 = 120,
     show_help: bool = false,
 }
 
 pub fn help_text() -> str {
-    "bloodgates - One-shot software craftsmanship gate for humans & coding agents\n\nUSAGE:\n  bloodgates [--dir PATH] [--all] [--mutate] [--json] [--strict] [--timeout SECS] [--no-color] [-h|--help]\n\nFLAGS:\n  --dir PATH       Run gate in a specific repository (default: current directory)\n  --all            Audit all tracked files (auto-enabled when working tree is clean)\n  --mutate         Run live mutation testing on changed code (mutates & re-runs tests)\n  --json           Output machine-readable JSON (ideal for agents & CI)\n  --strict         Exit 1 if any advisory warnings are reported\n  --timeout SECS   Per-step timeout in seconds (default: 120, 0 = none)\n  --no-color       Disable ANSI color codes\n  -h, --help       Show this help message\n\nAUTO-DETECTED LANGUAGES (13):\n  Blood, Rust, Go, Node/JS/TS (bun/pnpm/yarn/npm), Python, Ruby,\n  Java/Kotlin (Maven/Gradle), C#/.NET, Swift, Elixir, Zig, and Make.\n\nEXIT CODES:\n  0 = passed   |   1 = failed (or warnings with --strict)\n"
+    "bloodgates - One-shot software craftsmanship gate for humans & coding agents\n\nUSAGE:\n  bloodgates [--dir PATH] [--all] [--no-mutate] [--json] [--strict] [--timeout SECS] [--no-color] [-h|--help]\n\nFLAGS:\n  --dir PATH       Run gate in a specific repository (default: current directory)\n  --all            Audit all tracked files (auto-enabled when working tree is clean)\n  --no-mutate      Skip live mutation testing (static checks only)\n  --json           Output machine-readable JSON (ideal for agents & CI)\n  --strict         Exit 1 if any advisory warnings are reported\n  --timeout SECS   Per-step timeout in seconds (default: 120, 0 = none)\n  --no-color       Disable ANSI color codes\n  -h, --help       Show this help message\n\nAUTO-DETECTED LANGUAGES (13):\n  Blood, Rust, Go, Node/JS/TS (bun/pnpm/yarn/npm), Python, Ruby,\n  Java/Kotlin (Maven/Gradle), C#/.NET, Swift, Elixir, Zig, and Make.\n\nEXIT CODES:\n  0 = passed   |   1 = failed (or warnings with --strict)\n"
 }
 
 fn parse_timeout_arg(val: str) -> u64 {
@@ -30,7 +30,7 @@ fn apply_flag(mut opts: CliOpts, flag: str) {
         "--no-color" => opts.no_color = true,
         "--strict" => opts.strict = true,
         "--all" => opts.scan_all = true,
-        "--mutate" => opts.mutate = true,
+        "--no-mutate" => opts.no_mutate = true,
         "-h" | "--help" => opts.show_help = true,
         _ => {},
     }
@@ -55,20 +55,20 @@ pub fn parse_cli_args(args: Vec<str>, env_no_color: bool) -> CliOpts {
     opts
 }
 
-test "parse_cli_args parses flags, mutate, timeout, and respects env_no_color" {
+test "parse_cli_args parses flags, no-mutate, timeout, and respects env_no_color" {
     let args = Vec.new<str>()
     args.push("--dir")
     args.push("/tmp/repo")
     args.push("--json")
     args.push("--strict")
-    args.push("--mutate")
+    args.push("--no-mutate")
     args.push("--timeout")
     args.push("45")
     let opts = parse_cli_args(args, true)
     assert opts.dir == "/tmp/repo"
     assert opts.json_mode
     assert opts.strict
-    assert opts.mutate
+    assert opts.no_mutate
     assert opts.no_color
     assert opts.timeout_secs == 45
 }

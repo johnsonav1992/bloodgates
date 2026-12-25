@@ -27,7 +27,9 @@ pub fn main() -> u8 {
         if !opts.json_mode { print_ascii_banner(use_color) }
 
         let checks = run_language_checks(kind, opts.dir, opts.json_mode, use_color, opts.timeout_secs)
-        log_audit_step(opts.json_mode, use_color, opts.mutate)
+        let baseline_ok = !checks.is_empty() && compute_verdict(checks, Vec.new<str>(), false)
+        let do_mutate = !opts.no_mutate && baseline_ok
+        log_audit_step(opts.json_mode, use_color, do_mutate)
 
         let diff_text = collect_git_diff(opts.dir)
         let changed_files = collect_changed_files(opts.dir)
@@ -37,7 +39,7 @@ pub fn main() -> u8 {
         } else {
             changed_files.clone()
         }
-        let warnings = run_craft_audit(kind, opts.dir, audit_files, changed_files, diff_text, stats, opts.mutate, opts.timeout_secs, mut checks)
+        let warnings = run_craft_audit(kind, opts.dir, audit_files, changed_files, diff_text, stats, do_mutate, opts.timeout_secs, mut checks)
 
         let all_ok = compute_verdict(checks, warnings, opts.strict)
         let action_log = format_action_log(all_ok, checks, stats, warnings.len())
