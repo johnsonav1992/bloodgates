@@ -52,9 +52,9 @@ pub fn analyze_dry(files: Vec<SourceFile>) -> Vec<DryFinding> {
         let i: u64 = 0
         while i < norm_lines.len() - 4 {
             let block = "${norm_lines[i]}\n${norm_lines[i + 1]}\n${norm_lines[i + 2]}\n${norm_lines[i + 3]}\n${norm_lines[i + 4]}"
-            if seen_file.contains(block) {
+            if seen_file.get_cloned(block) is .Some(previous_file) {
                 if !reported.contains(block) {
-                    let fa = seen_file.lookup(block) ?? f.path.clone()
+                    let fa = previous_file
                     let la = seen_line.lookup(block) ?? 1
                     reported.insert(block.clone())
                     findings.push(DryFinding {

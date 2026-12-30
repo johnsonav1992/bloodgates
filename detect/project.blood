@@ -68,7 +68,7 @@ pub fn detect_project_kind(m: ProjectMarkers) -> ProjectKind {
     detect_primary_kind(m) ?? detect_secondary_kind(m)
 }
 
-pub fn detect_node_pm(has_bun: bool, has_pnpm: bool, has_yarn: bool) -> NodePkgManager {
+priv fn detect_node_pm(has_bun: bool, has_pnpm: bool, has_yarn: bool) -> NodePkgManager {
     if has_bun { return .Bun }
     if has_pnpm { return .Pnpm }
     if has_yarn { return .Yarn }

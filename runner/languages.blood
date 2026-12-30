@@ -1,19 +1,19 @@
 namespace bloodgates
 
-fn push_cmd1(mut checks: Vec<CheckResult>, name: str, bin: str, arg1: str, dir: str, quiet: bool, use_color: bool, timeout_secs: u64) needs { std.sys.Process, std.sys.Stdio } {
+priv fn push_cmd1(mut checks: Vec<CheckResult>, name: str, bin: str, arg1: str, dir: str, quiet: bool, use_color: bool, timeout_secs: u64) needs { std.sys.Process, std.sys.Stdio } {
     let a = Vec.new<str>()
     a.push(arg1.clone())
     checks.push(run_step(name, bin, move a, dir, quiet, use_color, timeout_secs))
 }
 
-fn push_cmd2(mut checks: Vec<CheckResult>, name: str, bin: str, arg1: str, arg2: str, dir: str, quiet: bool, use_color: bool, timeout_secs: u64) needs { std.sys.Process, std.sys.Stdio } {
+priv fn push_cmd2(mut checks: Vec<CheckResult>, name: str, bin: str, arg1: str, arg2: str, dir: str, quiet: bool, use_color: bool, timeout_secs: u64) needs { std.sys.Process, std.sys.Stdio } {
     let a = Vec.new<str>()
     a.push(arg1.clone())
     a.push(arg2.clone())
     checks.push(run_step(name, bin, move a, dir, quiet, use_color, timeout_secs))
 }
 
-fn run_node_checks(dir: str, quiet: bool, use_color: bool, timeout_secs: u64, mut checks: Vec<CheckResult>) needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+priv fn run_node_checks(dir: str, quiet: bool, use_color: bool, timeout_secs: u64, mut checks: Vec<CheckResult>) needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } {
     let pm = detect_node_pm(
         file_exists(dir, "bun.lock") || file_exists(dir, "bun.lockb"),
         file_exists(dir, "pnpm-lock.yaml"),
@@ -34,7 +34,7 @@ fn run_node_checks(dir: str, quiet: bool, use_color: bool, timeout_secs: u64, mu
     }
 }
 
-fn run_python_or_ruby(kind: ProjectKind, dir: str, quiet: bool, use_color: bool, timeout_secs: u64, mut checks: Vec<CheckResult>) needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+priv fn run_python_or_ruby(kind: ProjectKind, dir: str, quiet: bool, use_color: bool, timeout_secs: u64, mut checks: Vec<CheckResult>) needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } {
     if kind == .Python {
         if tool_available("pytest") {
             checks.push(run_step("pytest", "pytest", Vec.new<str>(), dir, quiet, use_color, timeout_secs))
@@ -52,7 +52,7 @@ fn run_python_or_ruby(kind: ProjectKind, dir: str, quiet: bool, use_color: bool,
     }
 }
 
-pub fn run_language_checks(kind: ProjectKind, dir: str, quiet: bool, use_color: bool, timeout_secs: u64) -> Vec<CheckResult> needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+priv fn run_language_checks(kind: ProjectKind, dir: str, quiet: bool, use_color: bool, timeout_secs: u64) -> Vec<CheckResult> needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } {
     let checks = Vec.new<CheckResult>()
     match kind {
         .Blood => {
