@@ -1,0 +1,26 @@
+namespace bloodgates
+
+test "write_stdout writes text successfully" {
+    provide { std.sys.Stdio.Capture } {
+        assert write_stdout("hello\n")
+        assert std.sys.Stdio.Capture.stdout_text()? == "hello\n"
+    }
+}
+
+test "write_stdout reports full output as failure" {
+    provide { std.sys.Stdio.Full } {
+        assert !write_stdout("hello\n")
+    }
+}
+
+test "help reports stdout write failure" {
+    provide { std.sys.Stdio.Full, std.sys.MemFs } {
+        assert validate_cli(CliOpts { show_help: true }) == .Some(1u8)
+    }
+}
+
+test "write_stdout tolerates a closed pipe" {
+    provide { std.sys.Stdio.BrokenPipe } {
+        assert write_stdout("hello\n")
+    }
+}

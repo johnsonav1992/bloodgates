@@ -7,7 +7,7 @@ fn compute_verdict(checks: Vec<CheckResult>, warnings: Vec<str>, strict: bool) -
     !(strict && !warnings.is_empty())
 }
 
-fn log_audit_step(quiet: bool, use_color: bool, do_mutate: bool) needs { std.sys.Stdio } {
+priv fn log_audit_step(quiet: bool, use_color: bool, do_mutate: bool) needs { std.sys.Stdio } {
     if quiet { return }
     let cyan = if use_color { "\u{1b}[1;36m" } else { "" }
     let reset = if use_color { "\u{1b}[0m" } else { "" }
@@ -21,8 +21,8 @@ fn validate_cli(opts: CliOpts) -> Option<u8> needs { std.sys.Fs, std.sys.Stdio }
         return .Some(2u8)
     }
     if opts.show_help {
-        let _ = try { std.sys.Stdio.write_out(help_text())? } catch { std.sys.IoError { .. } => () }
-        return .Some(0u8)
+        if write_stdout(help_text()) { return .Some(0u8) }
+        return .Some(1u8)
     }
     if !file_exists(opts.dir, ".") {
         std.sys.Stdio.eprintln("bloodgates: directory not found: ${opts.dir}")
@@ -58,7 +58,7 @@ pub fn main() -> u8 {
         let action_log = format_action_log(all_ok, checks, stats, warnings.len())
         let data = ReportData { kind, all_ok, checks, stats, warnings, action_log }
         let output = if opts.json_mode { format_json_report(data) } else { render_human_report(data, use_color) }
-        let _ = try { std.sys.Stdio.write_out(output)? } catch { std.sys.IoError { .. } => () }
+        if !write_stdout(output) { return 1u8 }
         if all_ok { 0u8 } else { 1u8 }
     }
 }
