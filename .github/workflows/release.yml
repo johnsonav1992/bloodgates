@@ -70,5 +70,6 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           gh release create "$TAG" dist/bloodgates-*.tar.gz dist/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" \
             --title "bloodgates $TAG" \
             --generate-notes
