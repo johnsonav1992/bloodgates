@@ -149,8 +149,8 @@ Contributions are welcome — especially new language runners, sharper craftsman
 Pushing a semantic version tag triggers `.github/workflows/release.yml`, which builds `macos-arm64` and `linux-x86_64` tarballs, generates `SHA256SUMS.txt`, and publishes a GitHub Release automatically:
 
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.2.0
+git push origin v0.2.0
 ```
 
 ## License
