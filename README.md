@@ -8,11 +8,11 @@ Run one command before you commit or ship. `bloodgates` auto-detects your langua
 
 Prebuilt binaries don't require Blood, but running `bloodgates` needs [Git](https://git-scm.com/) and the toolchain for the language of the project being audited.
 
-### From source with Blood 0.0.26
-This version of `bloodgates` is tested with [Blood](https://blood-lang.org) **0.0.26**, which is pinned in `package.blood`. Install Blood on macOS (Apple Silicon) or Linux:
+### From source with Blood 0.0.27
+This version of `bloodgates` is tested with [Blood](https://blood-lang.org) **0.0.27**, which is pinned in `package.blood`. Install Blood on macOS (Apple Silicon) or Linux:
 
 ```bash
-curl -fsSL https://blood-lang.org/install.sh | sh -s -- --version 0.0.26
+curl -fsSL https://blood-lang.org/install.sh | sh -s -- --version 0.0.27
 export PATH="$HOME/.blood/bin:$PATH"
 ```
 
@@ -127,7 +127,7 @@ blood test
 blood build
 ```
 
-To run a single group of tests, use `blood test -k "json"`. [GitHub Actions](.github/workflows/ci.yml) checks, tests, and builds the project with the latest Blood release, then runs `bloodgates` on this repository.
+To run a single group of tests, use `blood test -k "json"`. [GitHub Actions](.github/workflows/ci.yml) checks, tests, and builds the project with the Blood version pinned in `package.blood`, then runs `bloodgates` on this repository.
 
 ## Contributing & Releases
 
@@ -149,8 +149,8 @@ Contributions are welcome — especially new language runners, sharper craftsman
 Pushing a semantic version tag triggers `.github/workflows/release.yml`, which builds `macos-arm64` and `linux-x86_64` tarballs, generates `SHA256SUMS.txt`, and publishes a GitHub Release automatically:
 
 ```bash
-git tag v0.2.0
-git push origin v0.2.0
+git tag v0.2.1
+git push origin v0.2.1
 ```
 
 ## License
