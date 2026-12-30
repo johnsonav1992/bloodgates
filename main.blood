@@ -31,6 +31,15 @@ fn validate_cli(opts: CliOpts) -> Option<u8> needs { std.sys.Fs, std.sys.Stdio }
     .None
 }
 
+priv fn write_report(kind: ProjectKind, move checks: Vec<CheckResult>, stats: DiffStats, move warnings: Vec<str>, opts: CliOpts) -> u8 needs { std.sys.Stdio } {
+    let all_ok = compute_verdict(checks, warnings, opts.strict)
+    let action_log = format_action_log(all_ok, checks, stats, warnings.len())
+    let data = ReportData { kind, all_ok, checks, stats, warnings, action_log }
+    let output = if opts.json_mode { format_json_report(data) } else { render_human_report(data, !opts.no_color && !opts.json_mode) }
+    if !write_stdout(output) { return 1u8 }
+    if all_ok { 0u8 } else { 1u8 }
+}
+
 pub fn main() -> u8 {
     provide { std.sys.Host } {
         let opts = parse_cli_args(std.os.args(), std.sys.Env.var("NO_COLOR").is_some())
@@ -54,11 +63,6 @@ pub fn main() -> u8 {
         }
         let warnings = run_craft_audit(kind, opts.dir, audit_files, changed_files, diff_text, stats, do_mutate, opts.timeout_secs, mut checks)
 
-        let all_ok = compute_verdict(checks, warnings, opts.strict)
-        let action_log = format_action_log(all_ok, checks, stats, warnings.len())
-        let data = ReportData { kind, all_ok, checks, stats, warnings, action_log }
-        let output = if opts.json_mode { format_json_report(data) } else { render_human_report(data, use_color) }
-        if !write_stdout(output) { return 1u8 }
-        if all_ok { 0u8 } else { 1u8 }
+        write_report(kind, move checks, stats, move warnings, opts)
     }
 }
