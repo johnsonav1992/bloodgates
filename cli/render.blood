@@ -29,7 +29,7 @@ pub fn format_action_log(all_ok: bool, checks: Vec<CheckResult>, stats: DiffStat
         let st = if c.ok { "ok" } else { "FAIL" }
         parts.push("${c.name} ($st, ${c.elapsed_ms}ms)")
     }
-    let checks_str = if parts.is_empty() { "no checks".clone() } else { std.text.join(parts, ", ") }
+    let checks_str = if parts.is_empty() { "no checks" } else { std.text.join(parts, ", ") }
     "ACTION-LOG: bloodgates $verdict | $checks_str | ${stats.files} file(s) +${stats.added}/-${stats.removed} | $warn_count warning(s)"
 }
 
