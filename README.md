@@ -1,3 +1,5 @@
+[![BloodPkg](https://bloodpkg.org/badge/johnsonav1992/bloodgates.svg)](https://bloodpkg.org/pkg/johnsonav1992/bloodgates/)
+
 ![BLOODGATES — Written in Blood](assets/bloodgates-mark.svg)
 
 A fast, zero-config software craftsmanship gate **written in [Blood](https://github.com/anomalyco/blood)** — inspired by Uncle Bob's Clean Code principles and [`unclebob/ub-mode`](https://github.com/unclebob/ub-mode), designed to be effortless for **both humans and coding agents**.
