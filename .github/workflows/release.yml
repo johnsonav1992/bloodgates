@@ -8,6 +8,9 @@ on:
 permissions:
   contents: write
 
+env:
+  BLOOD_TOOLCHAIN_AUTO: "1"
+
 jobs:
   build:
     strategy:
@@ -70,5 +73,6 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           gh release create "$TAG" dist/bloodgates-*.tar.gz dist/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" \
             --title "bloodgates $TAG" \
             --generate-notes
