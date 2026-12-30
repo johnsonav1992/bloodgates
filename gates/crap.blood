@@ -44,9 +44,9 @@ fn is_fn_header(trimmed: str) -> bool {
 
 fn extract_fn_name(trimmed: str) -> str {
     let parts = trimmed.split("(")
-    if parts.is_empty() { return "anonymous".clone() }
+    if parts.is_empty() { return "anonymous" }
     let words = parts[0].trim().split(" ")
-    if words.is_empty() { return "anonymous".clone() }
+    if words.is_empty() { return "anonymous" }
     words[words.len() - 1].trim()
 }
 

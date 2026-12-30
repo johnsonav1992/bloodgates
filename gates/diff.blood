@@ -217,7 +217,7 @@ pub fn collect_changed_files(dir: str) -> Vec<str> needs { std.sys.Process } {
     let out = Vec.new<str>()
     if !is_git_repo(dir) { return out }
     let a1 = Vec.new<str>()
-    let ref_flag = if git_has_head(dir) { "HEAD".clone() } else { "--cached".clone() }
+    let ref_flag = if git_has_head(dir) { "HEAD" } else { "--cached" }
     push_git_name_args(mut a1, ref_flag)
     append_unique_lines(git_output(move a1, dir), mut seen, mut out)
     let a2 = Vec.new<str>()

@@ -76,12 +76,12 @@ fn flip_operator(line: str) -> Option<str> {
     .None
 }
 
+/// Returns a mutated line, skipping comments, assertions, and lines containing string literals.
 pub fn mutate_line(line: str) -> Option<str> {
     let t = line.trim()
     if t.is_empty() || t.starts_with("//") || t.starts_with("#") || t.starts_with("assert") {
         return .None
     }
-    // Skip lines containing string literals so log/regex text isn't mutated
     if line.contains("\"") || line.contains("'") {
         return .None
     }
@@ -129,6 +129,10 @@ fn all_checks_passed(checks: Vec<CheckResult>) -> bool {
     true
 }
 
+priv fn mutation_path(dir: str, file: str) -> str {
+    if dir == "." || dir.is_empty() { file.clone() } else { std.path.join(dir, file) }
+}
+
 /// Live mutation runner (--mutate): mutates up to 5 spots one at a time, re-runs tests,
 /// restores the original file immediately, and reports surviving mutants.
 pub fn run_live_mutations(
@@ -142,8 +146,8 @@ pub fn run_live_mutations(
     for sf in sources {
         if tested >= 5 { break }
         let spots = find_mutation_spots(sf.path, sf.content, 5 - tested)
+        let full_path = mutation_path(dir, sf.path)
         for sp in spots {
-            let full_path = if dir == "." || dir.is_empty() { sf.path.clone() } else { std.path.join(dir, sf.path) }
             let mutated_src = replace_line_at(sf.content, sp.line_idx, sp.mutated)
             let wrote = try { std.sys.write_text(full_path, mutated_src)?; true } catch { std.sys.IoError { .. } => false }
             if !wrote { continue }

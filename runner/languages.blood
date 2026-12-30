@@ -1,19 +1,16 @@
 namespace bloodgates
 
-fn push_cmd1(mut checks: Vec<CheckResult>, name: str, bin: str, arg1: str, dir: str, quiet: bool, use_color: bool, timeout_secs: u64) needs { std.sys.Process, std.sys.Stdio } {
-    let a = Vec.new<str>()
-    a.push(arg1.clone())
-    checks.push(run_step(name, bin, move a, dir, quiet, use_color, timeout_secs))
+priv struct LanguageCommand {
+    name: str,
+    program: str,
+    args: Vec<str>,
 }
 
-fn push_cmd2(mut checks: Vec<CheckResult>, name: str, bin: str, arg1: str, arg2: str, dir: str, quiet: bool, use_color: bool, timeout_secs: u64) needs { std.sys.Process, std.sys.Stdio } {
-    let a = Vec.new<str>()
-    a.push(arg1.clone())
-    a.push(arg2.clone())
-    checks.push(run_step(name, bin, move a, dir, quiet, use_color, timeout_secs))
+priv fn push_cmd(mut checks: Vec<CheckResult>, move cmd: LanguageCommand, dir: str, quiet: bool, use_color: bool, timeout_secs: u64) needs { std.sys.Process, std.sys.Stdio } {
+    checks.push(run_step(cmd.name, cmd.program, move cmd.args, dir, quiet, use_color, timeout_secs))
 }
 
-fn run_node_checks(dir: str, quiet: bool, use_color: bool, timeout_secs: u64, mut checks: Vec<CheckResult>) needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+priv fn run_node_checks(dir: str, quiet: bool, use_color: bool, timeout_secs: u64, mut checks: Vec<CheckResult>) needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } {
     let pm = detect_node_pm(
         file_exists(dir, "bun.lock") || file_exists(dir, "bun.lockb"),
         file_exists(dir, "pnpm-lock.yaml"),
@@ -34,15 +31,15 @@ fn run_node_checks(dir: str, quiet: bool, use_color: bool, timeout_secs: u64, mu
     }
 }
 
-fn run_python_or_ruby(kind: ProjectKind, dir: str, quiet: bool, use_color: bool, timeout_secs: u64, mut checks: Vec<CheckResult>) needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+priv fn run_python_or_ruby(kind: ProjectKind, dir: str, quiet: bool, use_color: bool, timeout_secs: u64, mut checks: Vec<CheckResult>) needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } {
     if kind == .Python {
         if tool_available("pytest") {
             checks.push(run_step("pytest", "pytest", Vec.new<str>(), dir, quiet, use_color, timeout_secs))
         } else {
-            push_cmd2(mut checks, "python3 -m pytest", "python3", "-m", "pytest", dir, quiet, use_color, timeout_secs)
+            push_cmd(mut checks, LanguageCommand { name: "python3 -m pytest", program: "python3", args: ["-m", "pytest"] }, dir, quiet, use_color, timeout_secs)
         }
     } else if file_exists(dir, "spec") {
-        push_cmd2(mut checks, "bundle exec rspec", "bundle", "exec", "rspec", dir, quiet, use_color, timeout_secs)
+        push_cmd(mut checks, LanguageCommand { name: "bundle exec rspec", program: "bundle", args: ["exec", "rspec"] }, dir, quiet, use_color, timeout_secs)
     } else {
         let a = Vec.new<str>()
         a.push("exec")
@@ -52,33 +49,33 @@ fn run_python_or_ruby(kind: ProjectKind, dir: str, quiet: bool, use_color: bool,
     }
 }
 
-pub fn run_language_checks(kind: ProjectKind, dir: str, quiet: bool, use_color: bool, timeout_secs: u64) -> Vec<CheckResult> needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+priv fn run_language_checks(kind: ProjectKind, dir: str, quiet: bool, use_color: bool, timeout_secs: u64) -> Vec<CheckResult> needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } {
     let checks = Vec.new<CheckResult>()
     match kind {
         .Blood => {
-            push_cmd1(mut checks, "blood check", "blood", "check", dir, quiet, use_color, timeout_secs)
-            push_cmd1(mut checks, "blood test", "blood", "test", dir, quiet, use_color, timeout_secs)
+            push_cmd(mut checks, LanguageCommand { name: "blood check", program: "blood", args: ["check"] }, dir, quiet, use_color, timeout_secs)
+            push_cmd(mut checks, LanguageCommand { name: "blood test", program: "blood", args: ["test"] }, dir, quiet, use_color, timeout_secs)
         },
         .Rust => {
-            push_cmd1(mut checks, "cargo check", "cargo", "check", dir, quiet, use_color, timeout_secs)
-            push_cmd1(mut checks, "cargo test", "cargo", "test", dir, quiet, use_color, timeout_secs)
+            push_cmd(mut checks, LanguageCommand { name: "cargo check", program: "cargo", args: ["check"] }, dir, quiet, use_color, timeout_secs)
+            push_cmd(mut checks, LanguageCommand { name: "cargo test", program: "cargo", args: ["test"] }, dir, quiet, use_color, timeout_secs)
         },
         .Go => {
-            push_cmd2(mut checks, "go vet", "go", "vet", "./...", dir, quiet, use_color, timeout_secs)
-            push_cmd2(mut checks, "go test", "go", "test", "./...", dir, quiet, use_color, timeout_secs)
+            push_cmd(mut checks, LanguageCommand { name: "go vet", program: "go", args: ["vet", "./..."] }, dir, quiet, use_color, timeout_secs)
+            push_cmd(mut checks, LanguageCommand { name: "go test", program: "go", args: ["test", "./..."] }, dir, quiet, use_color, timeout_secs)
         },
         .Node => run_node_checks(dir, quiet, use_color, timeout_secs, mut checks),
         .Python | .Ruby => run_python_or_ruby(kind, dir, quiet, use_color, timeout_secs, mut checks),
-        .JavaMaven => push_cmd1(mut checks, "mvn test", "mvn", "test", dir, quiet, use_color, timeout_secs),
+        .JavaMaven => push_cmd(mut checks, LanguageCommand { name: "mvn test", program: "mvn", args: ["test"] }, dir, quiet, use_color, timeout_secs),
         .JavaGradle => {
             let bin = if file_exists(dir, "gradlew") { "./gradlew" } else { "gradle" }
-            push_cmd1(mut checks, "$bin test", bin, "test", dir, quiet, use_color, timeout_secs)
+            push_cmd(mut checks, LanguageCommand { name: "$bin test", program: bin, args: ["test"] }, dir, quiet, use_color, timeout_secs)
         },
-        .DotNet => push_cmd1(mut checks, "dotnet test", "dotnet", "test", dir, quiet, use_color, timeout_secs),
-        .Swift => push_cmd1(mut checks, "swift test", "swift", "test", dir, quiet, use_color, timeout_secs),
-        .Elixir => push_cmd1(mut checks, "mix test", "mix", "test", dir, quiet, use_color, timeout_secs),
-        .Zig => push_cmd2(mut checks, "zig build test", "zig", "build", "test", dir, quiet, use_color, timeout_secs),
-        .Make => push_cmd1(mut checks, "make test", "make", "test", dir, quiet, use_color, timeout_secs),
+        .DotNet => push_cmd(mut checks, LanguageCommand { name: "dotnet test", program: "dotnet", args: ["test"] }, dir, quiet, use_color, timeout_secs),
+        .Swift => push_cmd(mut checks, LanguageCommand { name: "swift test", program: "swift", args: ["test"] }, dir, quiet, use_color, timeout_secs),
+        .Elixir => push_cmd(mut checks, LanguageCommand { name: "mix test", program: "mix", args: ["test"] }, dir, quiet, use_color, timeout_secs),
+        .Zig => push_cmd(mut checks, LanguageCommand { name: "zig build test", program: "zig", args: ["build", "test"] }, dir, quiet, use_color, timeout_secs),
+        .Make => push_cmd(mut checks, LanguageCommand { name: "make test", program: "make", args: ["test"] }, dir, quiet, use_color, timeout_secs),
         .Unknown => {},
     }
     checks

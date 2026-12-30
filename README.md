@@ -6,17 +6,32 @@ Run one command before you commit or ship. `bloodgates` auto-detects your langua
 
 ## Install
 
-### Prebuilt binary (macOS Apple Silicon & Linux x86_64)
+Prebuilt binaries don't require Blood, but running `bloodgates` needs [Git](https://git-scm.com/) and the toolchain for the language of the project being audited.
+
+### From source with Blood 0.0.26
+This version of `bloodgates` is tested with [Blood](https://blood-lang.org) **0.0.26**, which is pinned in `package.blood`. Install Blood on macOS (Apple Silicon) or Linux:
+
 ```bash
-curl -fsSL https://raw.githubusercontent.com/johnsonav1992/bloodgates/main/install.sh | sh
+curl -fsSL https://blood-lang.org/install.sh | sh -s -- --version 0.0.26
+export PATH="$HOME/.blood/bin:$PATH"
 ```
 
-### Build from source (requires [Blood](https://github.com/anomalyco/blood))
+If Blood is already installed, update it with `blood update`. Then build and install `bloodgates`:
+
 ```bash
 git clone https://github.com/johnsonav1992/bloodgates.git
 cd bloodgates
-blood check && blood test && blood build
+blood check && blood lint && blood test && blood build
+mkdir -p ~/.local/bin
 cp bloodgates ~/.local/bin/bloodgates
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+### Prebuilt binary (macOS Apple Silicon & Linux x86_64)
+If a [GitHub release](https://github.com/johnsonav1992/bloodgates/releases) is available, the installer below downloads it and verifies its SHA-256 checksum. Otherwise, build from source.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/johnsonav1992/bloodgates/main/install.sh | sh
 ```
 
 ## Quick Start
@@ -101,6 +116,19 @@ Everything is compiled directly into the single `bloodgates` binary — nothing 
 - **MUTATOR (`gates/mutator.blood`):** Runs **real live mutation testing by default** whenever baseline tests pass — mutating comparison/boolean operators (`==`, `!=`, `>=`, `<=`, `&&`, `||`), re-running tests, restoring original files immediately, and failing on surviving mutants — plus a static check for tautological assertions (`assert true`, `expect(true).toBe(true)`). Pass `--no-mutate` to skip live mutations.
 - **Diff Hygiene & Scope (`gates/diff.blood`):** Audits staged, unstaged, and untracked changes for leftover debug statements (`console.log(`, `debugger`, `breakpoint()`, `binding.pry`, `import pdb`, `TODO: remove`) and oversized diffs (>10 files or >400 added lines).
 
+Run `bloodgates --help` for all options. Exit codes: `0` passed, `1` gate or output failure, `2` invalid arguments or directory.
+
+## Testing
+
+```bash
+blood check
+blood lint
+blood test
+blood build
+```
+
+To run a single group of tests, use `blood test -k "json"`. [GitHub Actions](.github/workflows/ci.yml) checks, tests, and builds the project with the latest Blood release, then runs `bloodgates` on this repository.
+
 ## Contributing & Releases
 
 Contributions are welcome — especially new language runners, sharper craftsmanship checks, and edge-case tests.
@@ -110,6 +138,7 @@ Contributions are welcome — especially new language runners, sharper craftsman
 3. Dogfood `bloodgates` on itself before opening a PR (CI enforces this automatically on every PR):
    ```bash
    blood check
+   blood lint
    blood test
    blood build
    ./bloodgates --all --no-mutate
@@ -127,10 +156,3 @@ git push origin v0.1.0
 ## License
 
 MIT — see [LICENSE](LICENSE).
-
-```bash
-blood check
-blood test
-blood build
-cp bloodgates ~/.blood/bin/bloodgates
-```

@@ -9,6 +9,22 @@ pub struct ReportData {
     action_log: str,
 }
 
+priv fn write_stdout(text: str) -> bool needs { std.sys.Stdio } {
+    try {
+        std.sys.Stdio.write_out(text)?
+        true
+    } catch {
+        std.sys.IoError { kind } => {
+            if kind is .BrokenPipe {
+                true
+            } else {
+                std.sys.Stdio.eprintln("bloodgates: failed to write output to stdout")
+                false
+            }
+        },
+    }
+}
+
 pub fn print_ascii_banner(use_color: bool) needs { std.sys.Stdio } {
     let red = if use_color { "\u{1b}[1;31m" } else { "" }
     let dim = if use_color { "\u{1b}[2m" } else { "" }
@@ -29,7 +45,7 @@ pub fn format_action_log(all_ok: bool, checks: Vec<CheckResult>, stats: DiffStat
         let st = if c.ok { "ok" } else { "FAIL" }
         parts.push("${c.name} ($st, ${c.elapsed_ms}ms)")
     }
-    let checks_str = if parts.is_empty() { "no checks".clone() } else { std.text.join(parts, ", ") }
+    let checks_str = if parts.is_empty() { "no checks" } else { std.text.join(parts, ", ") }
     "ACTION-LOG: bloodgates $verdict | $checks_str | ${stats.files} file(s) +${stats.added}/-${stats.removed} | $warn_count warning(s)"
 }
 
@@ -56,7 +72,7 @@ fn json_escape(s: str) -> str {
         else if c < 32u8 { push_ctrl_escape(mut b, c) }
         else { b.push_byte(c) }
     }
-    try { b.to_str()? } catch { std.Malformed { .. } => "" }
+    b.into_str_lossy()
 }
 
 pub fn format_json_report(d: ReportData) -> str {
