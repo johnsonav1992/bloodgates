@@ -8,6 +8,9 @@ on:
 permissions:
   contents: write
 
+env:
+  BLOOD_TOOLCHAIN_AUTO: "1"
+
 jobs:
   build:
     strategy:
