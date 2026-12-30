@@ -2,4 +2,5 @@ Package {
     name: "bloodgates"
     version: "0.1.0"
     entry: "bloodgates.main"
+    toolchain: "0.0.26"
 }
